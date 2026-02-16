@@ -1,6 +1,6 @@
-use async_imap::{Authenticator, Client};
+use async_imap::Client;
 use async_std::net::TcpStream;
-use base64::{Engine, engine::general_purpose};
+use tracing_subscriber::{EnvFilter, fmt, prelude::*};
 use yup_oauth2::{ApplicationSecret, InstalledFlowAuthenticator, InstalledFlowReturnMethod};
 
 struct OAuth2 {
@@ -20,6 +20,16 @@ impl async_imap::Authenticator for &OAuth2 {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    tracing_subscriber::registry()
+        .with(fmt::layer())
+        .with(
+            EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "async_imap=trace,tokio_native_tls=trace".into()),
+        )
+        .init();
+
+    tracing::info!("Starting application with trace logging...");
+
     let secret: ApplicationSecret = yup_oauth2::read_application_secret("credentials.json").await?;
 
     let auth = InstalledFlowAuthenticator::builder(secret, InstalledFlowReturnMethod::HTTPRedirect)

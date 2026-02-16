@@ -12,3 +12,9 @@ base64 = "0.22"
 anyhow = "1.0"
 async-std = { version = "1.13.2", features = ["attributes"] }
 value-bag = { version = "1.0.0-alpha.9" }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.22", features = ["env-filter"] }
+
+
+[target.aarch64-apple-darwin]
+rustflags = ["-L/opt/homebrew/opt/libiconv/lib"]
