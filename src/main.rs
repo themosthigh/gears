@@ -1,4 +1,22 @@
+use async_imap::{Authenticator, Client};
+use async_std::net::TcpStream;
+use base64::{Engine, engine::general_purpose};
 use yup_oauth2::{ApplicationSecret, InstalledFlowAuthenticator, InstalledFlowReturnMethod};
+
+struct OAuth2 {
+    user: String,
+    access_token: String,
+}
+
+impl async_imap::Authenticator for &OAuth2 {
+    type Response = String;
+    fn process(&mut self, _: &[u8]) -> Self::Response {
+        format!(
+            "user={}\x01auth=Bearer {}\x01\x01",
+            self.user, self.access_token
+        )
+    }
+}
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -12,6 +30,49 @@ async fn main() -> anyhow::Result<()> {
     // Get access token
     let scopes: &[&str] = &["https://mail.google.com/"];
     let token = auth.token(scopes).await?;
-    println!("{:?}", token);
+
+    // IMAP vendor
+    let domain = "imap.gmail.com";
+    let port = 993;
+
+    // Connect to the IMAP server
+    let tcp_stream = TcpStream::connect((domain, port)).await?;
+    let tls_connector = async_native_tls::TlsConnector::new();
+    let tls_stream = tls_connector.connect(domain, tcp_stream).await?;
+    println!("IMAP connection established");
+
+    // IMAP client
+    let client = Client::new(tls_stream);
+    let email = "marvinmokua@gmail.com";
+    println!("Client created");
+
+    let auth_type = "XOAUTH2";
+
+    let authenticator = OAuth2 {
+        user: String::from(email),
+        access_token: String::from(token.token().unwrap()),
+    };
+
+    println!("Authenticating {:?} ...", email);
+    // authenticate
+    let mut session = client
+        .authenticate(auth_type, &authenticator)
+        .await
+        .map_err(|e| format!("Authentication failed : {:?}", e))
+        .unwrap();
+    println!("Session established");
+
+    // Fetch Data
+    session.select("INBOX").await?;
+    println!("INBOX selected");
+
+    // fetch 5 messages
+    {
+        let _messages = session.fetch("1:5", "RFC822").await?;
+        println!("5 messages fetched");
+    }
+
+    session.logout().await?;
+
     Ok(())
 }
