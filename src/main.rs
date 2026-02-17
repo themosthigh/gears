@@ -1,6 +1,6 @@
 use async_imap::Client;
 use async_std::net::TcpStream;
-use tracing_subscriber::{EnvFilter, fmt, prelude::*};
+// use tracing_subscriber::{EnvFilter, fmt, prelude::*};
 use yup_oauth2::{ApplicationSecret, InstalledFlowAuthenticator, InstalledFlowReturnMethod};
 
 struct OAuth2 {
@@ -20,15 +20,15 @@ impl async_imap::Authenticator for &OAuth2 {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    tracing_subscriber::registry()
-        .with(fmt::layer())
-        .with(
-            EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "async_imap=trace,tokio_native_tls=trace".into()),
-        )
-        .init();
-
-    tracing::info!("Starting application with trace logging...");
+    // tracing_subscriber::registry()
+    //     .with(fmt::layer())
+    //     .with(
+    //         EnvFilter::try_from_default_env()
+    //             .unwrap_or_else(|_| "async_imap=trace,tokio_native_tls=trace".into()),
+    //     )
+    //     .init();
+    //
+    // tracing::info!("Starting application with trace logging...");
 
     let secret: ApplicationSecret = yup_oauth2::read_application_secret("credentials.json").await?;
 
@@ -40,6 +40,7 @@ async fn main() -> anyhow::Result<()> {
     // Get access token
     let scopes: &[&str] = &["https://mail.google.com/"];
     let token = auth.token(scopes).await?;
+    let access_token = token.token().unwrap();
 
     // IMAP vendor
     let domain = "imap.gmail.com";
@@ -52,15 +53,18 @@ async fn main() -> anyhow::Result<()> {
     println!("IMAP connection established");
 
     // IMAP client
-    let client = Client::new(tls_stream);
+    let mut client = Client::new(tls_stream);
+    let _greeting = &client
+        .read_response()
+        .await?
+        .expect("unexpected end of stream, expected greeting");
     let email = "marvinmokua@gmail.com";
     println!("Client created");
 
     let auth_type = "XOAUTH2";
-
     let authenticator = OAuth2 {
-        user: String::from(email),
-        access_token: String::from(token.token().unwrap()),
+        user: email.to_string(),
+        access_token: access_token.to_string(),
     };
 
     println!("Authenticating {:?} ...", email);
