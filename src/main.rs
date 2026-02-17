@@ -1,6 +1,8 @@
 use async_imap::Client;
 use async_std::net::TcpStream;
 // use tracing_subscriber::{EnvFilter, fmt, prelude::*};
+use reqwest;
+use serde_json;
 use yup_oauth2::{ApplicationSecret, InstalledFlowAuthenticator, InstalledFlowReturnMethod};
 
 struct OAuth2 {
@@ -38,9 +40,25 @@ async fn main() -> anyhow::Result<()> {
         .await?;
 
     // Get access token
-    let scopes: &[&str] = &["https://mail.google.com/"];
+    let scopes = &[
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/userinfo.email",
+    ];
     let token = auth.token(scopes).await?;
     let access_token = token.token().unwrap();
+
+    // This will contain "email": "user@gmail.com"
+    let client_http: reqwest::Client = reqwest::Client::new();
+    let response = client_http
+        .get("https://oauth2.googleapis.com/tokeninfo")
+        .query(&[("access_token", access_token)])
+        .send()
+        .await?
+        .json::<serde_json::Value>()
+        .await?;
+
+    let email: &str = response["email"].as_str().unwrap_or("unknown");
+    println!("Authenticated as: {}", email);
 
     // IMAP vendor
     let domain = "imap.gmail.com";
@@ -58,7 +76,6 @@ async fn main() -> anyhow::Result<()> {
         .read_response()
         .await?
         .expect("unexpected end of stream, expected greeting");
-    let email = "marvinmokua@gmail.com";
     println!("Client created");
 
     let auth_type = "XOAUTH2";
@@ -67,7 +84,6 @@ async fn main() -> anyhow::Result<()> {
         access_token: access_token.to_string(),
     };
 
-    println!("Authenticating {:?} ...", email);
     // authenticate
     let mut session = client
         .authenticate(auth_type, &authenticator)
