@@ -11,15 +11,15 @@ use super::{CacheHub, CachedSource};
 use crate::mail::{BulkAction, Filter, MailError, MailQuery, MailSource, PageRequest};
 use crate::ui::icons;
 
-struct Rig {
+pub(super) struct Rig {
     _dir: tempfile::TempDir,
-    remote: Arc<FakeRemote>,
-    source: CachedSource,
-    hub: Arc<CacheHub>,
+    pub(super) remote: Arc<FakeRemote>,
+    pub(super) source: CachedSource,
+    pub(super) hub: Arc<CacheHub>,
 }
 
 /// A writable fake server with `n` generated unread messages, all saved in the cache.
-async fn rig(n: usize) -> Rig {
+pub(super) async fn rig(n: usize) -> Rig {
     let dir = tempfile::tempdir().unwrap();
     let hub = Arc::new(CacheHub::new(dir.path().join("cache")));
     let remote = FakeRemote::new();
@@ -41,7 +41,7 @@ async fn rig(n: usize) -> Rig {
     Rig { _dir: dir, remote, source, hub }
 }
 
-fn ids(uids: &[u32]) -> Vec<String> {
+pub(super) fn ids(uids: &[u32]) -> Vec<String> {
     uids.iter().map(|u| format!("{INBOX}#{u}")).collect()
 }
 
@@ -106,6 +106,6 @@ async fn a_server_failure_leaves_the_cache_untouched() {
 #[tokio::test]
 async fn capabilities_come_from_the_wrapped_source() {
     let r = rig(1).await;
-    assert!(r.source.capabilities().flags && !r.source.capabilities().move_);
+    assert!(r.source.capabilities().flags && r.source.capabilities().move_);
     assert!(!r.source.read_only());
 }

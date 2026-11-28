@@ -41,7 +41,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use futures::FutureExt;
 
-use super::{BulkAction, Caps, Folder, MailError, MailQuery, MailSource, Message, MessageSummary, Page, PageRequest, ThreadMessage};
+use super::{ApplyReport, BulkAction, Caps, Validity, Folder, MailError, MailQuery, MailSource, Message, MessageSummary, Page, PageRequest, ThreadMessage};
 use crate::auth::Account;
 pub(crate) use dates::list_parts;
 use cache::UidCache;
@@ -117,11 +117,19 @@ impl MailSource for ImapSource {
     }
 
     async fn apply(&self, acct: &Account, ids: &[String], action: &BulkAction) -> anyhow::Result<()> {
-        // Anything but a flag change is `Unsupported` for now.
-        let steps = write::plan(ids, action)?;
-        let res = self.writes.with(acct, |c| {
-            let steps = steps.clone();
-            async move { write::run_flags(c.session, &steps).await }.boxed()
+        self.apply_report(acct, ids, action, &Validity::new()).await?.into_result()
+    }
+
+    async fn apply_report(&self, acct: &Account, ids: &[String], action: &BulkAction, guard: &Validity) -> anyhow::Result<ApplyReport> {
+        let (ids, action, guard) = (ids.to_vec(), action.clone(), guard.clone());
+        let res = self.writes.with(acct, |mut c| {
+            let (ids, action, guard) = (ids.clone(), action.clone(), guard.clone());
+            async move {
+                // NOTE: a bad batch is refused before any connection work when it needs no folder map.
+                let map = c.folder_map().await?;
+                write::run(c.session, &ids, &action, &map, &guard).await
+            }
+            .boxed()
         });
         Ok(res.await?)
     }
@@ -131,8 +139,8 @@ impl MailSource for ImapSource {
     }
 
     fn capabilities(&self) -> Caps {
-        // TODO: move_ in M2, send in M5, drafts in M6.
-        Caps { flags: true, ..Caps::default() }
+        // TODO: send in M5, drafts in M6.
+        Caps { flags: true, move_: true, ..Caps::default() }
     }
 
     fn server_side_filters(&self) -> bool {

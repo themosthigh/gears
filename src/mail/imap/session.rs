@@ -127,7 +127,7 @@ impl ReadOnlySession {
 
         let fetched = answers.into_iter().flatten().filter_map(|i| match i {
             raw::Item::Fetch(f) => Some(f),
-            raw::Item::Search(_) => None,
+            raw::Item::Search(_) | raw::Item::CopyUid(_) => None,
         });
         Ok(fetched.collect())
     }
@@ -144,7 +144,7 @@ impl ReadOnlySession {
                 .into_iter()
                 .filter_map(|i| match i {
                     raw::Item::Search(ids) => Some(ids),
-                    raw::Item::Fetch(_) => None,
+                    _ => None,
                 })
                 .flatten()
                 .collect();

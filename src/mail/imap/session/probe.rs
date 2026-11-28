@@ -62,7 +62,7 @@ impl ReadOnlySession {
                 .into_iter()
                 .filter_map(|i| match i {
                     raw::Item::Search(ids) => Some(ids),
-                    raw::Item::Fetch(_) => None,
+                    _ => None,
                 })
                 .flatten()
                 .filter(|u| *u >= from)

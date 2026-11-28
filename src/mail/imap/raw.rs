@@ -5,7 +5,7 @@
 //! WARN: commands that reach `run_all` must come from the fixed templates in
 //! `session.rs`; this module never builds a command from user input.
 
-use async_imap::imap_proto::{AttributeValue, MailboxDatum, MessageSection, Response, SectionPath, Status};
+use async_imap::imap_proto::{AttributeValue, MailboxDatum, MessageSection, Response, ResponseCode, SectionPath, Status, UidSetMember};
 use chrono::DateTime;
 
 use super::errors;
@@ -99,6 +99,23 @@ pub fn parse_search(r: &Response<'_>) -> Option<Vec<u32>> {
 pub enum Item {
     Fetch(RawFetch),
     Search(Vec<u32>),
+    /// (old UID, new UID) pairs of a COPYUID response code.
+    CopyUid(Vec<(u32, u32)>),
+}
+
+fn expand(set: &[UidSetMember]) -> Vec<u32> {
+    set.iter()
+        .flat_map(|m| match m {
+            UidSetMember::Uid(u) => *u..=*u,
+            UidSetMember::UidRange(r) => r.clone(),
+        })
+        .collect()
+}
+
+/// The COPYUID of a response code, as pairs; the two sets are parallel.
+pub fn copy_uid(code: &Option<ResponseCode<'_>>) -> Option<Vec<(u32, u32)>> {
+    let Some(ResponseCode::CopyUid(_, from, to)) = code else { return None };
+    Some(expand(from).into_iter().zip(expand(to)).collect())
 }
 
 /// Sends every command first, then reads until each has its tagged answer
@@ -120,9 +137,17 @@ pub async fn run_all(s: &mut RawSession, cmds: &[String]) -> Result<Vec<Vec<Item
                 .map_err(|e| MailError::Network(e.to_string()))?
                 .ok_or_else(|| MailError::Network("the connection was lost".into()))?;
 
-            if let Response::Done { tag: t, status, information, .. } = r.parsed() {
+            if let Response::Data { code, .. } = r.parsed()
+                && let Some(pairs) = copy_uid(code)
+            {
+                untagged.push(Item::CopyUid(pairs));
+            }
+            if let Response::Done { tag: t, status, information, code } = r.parsed() {
                 if t != tag {
                     continue;
+                }
+                if let Some(pairs) = copy_uid(code) {
+                    untagged.push(Item::CopyUid(pairs));
                 }
                 if *status != Status::Ok {
                     return Err(errors::from_server_text(information.as_deref().unwrap_or("")));

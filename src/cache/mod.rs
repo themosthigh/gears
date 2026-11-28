@@ -28,6 +28,7 @@ mod prefetch;
 mod repo_bodies;
 mod repo_folders;
 mod repo_members;
+mod repo_moves;
 mod repo_page;
 mod repo_rows;
 mod repo_search;
@@ -44,10 +45,13 @@ mod snippets;
 mod index;
 mod background;
 mod sync_steps;
+mod write_moves;
 mod write_through;
 
 #[cfg(test)]
 mod write_through_tests;
+#[cfg(test)]
+mod write_moves_tests;
 #[cfg(test)]
 mod evict_tests;
 #[cfg(test)]

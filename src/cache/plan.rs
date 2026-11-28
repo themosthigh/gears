@@ -138,7 +138,9 @@ pub struct Scope {
 /// `None` when the window cannot answer: free text goes to the server.
 /// `midnight` is local midnight today, as unix seconds.
 pub fn scope(view: &str, q: &MailQuery, midnight: i64) -> Option<Scope> {
-    if !q.text.trim().is_empty() {
+    // NOTE: the virtual Archive view (All Mail minus the Inbox) is a Gmail
+    // search the window cannot answer: the server does.
+    if !q.text.trim().is_empty() || view == "archive" {
         return None;
     }
     let (unread, mut starred) = match q.filter {

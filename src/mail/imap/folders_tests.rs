@@ -35,8 +35,8 @@ fn special_use_flags_become_the_ids_the_ui_knows() {
 #[test]
 fn folders_start_with_the_smart_views() {
     let folders = build(&gmail()).folders();
-    let ids: Vec<&str> = folders.iter().take(5).map(|f| f.id.as_str()).collect();
-    assert_eq!(ids, ["all", "inbox", "today", "starred", "sent"]);
+    let ids: Vec<&str> = folders.iter().take(6).map(|f| f.id.as_str()).collect();
+    assert_eq!(ids, ["all", "inbox", "today", "starred", "archive", "sent"]);
     assert!(folders.iter().all(|f| f.unread == 0));
 }
 
@@ -83,4 +83,15 @@ fn decodes_modified_utf7() {
     assert_eq!(decode_utf7("&ZeVnLIqe-"), "日本語");
     assert_eq!(decode_utf7("plain"), "plain");
     assert_eq!(decode_utf7("broken&AOk"), "broken&AOk");
+}
+
+#[test]
+fn archive_is_all_mail_without_the_inbox() {
+    let map = build(&gmail());
+    let t = map.resolve("archive", "28-Nov-2026").unwrap();
+
+    assert_eq!(t.mailbox, "[Gmail]/All Mail");
+    assert_eq!(t.criteria, [r#"X-GM-RAW "-in:inbox -in:sent -in:drafts""#]);
+    // Archiving still lands in All Mail, whichever view shows it.
+    assert_eq!(map.target("archive").as_deref(), Some("[Gmail]/All Mail"));
 }

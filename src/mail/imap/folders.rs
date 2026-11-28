@@ -21,6 +21,9 @@ const SMART: [(&str, &str, &str); 4] = [
 /// The Gmail name of All Mail, used when LIST does not flag one (\All).
 const DEFAULT_ALL_MAIL: &str = "[Gmail]/All Mail";
 
+const DEFAULT_TRASH: &str = "[Gmail]/Trash";
+const DEFAULT_SPAM: &str = "[Gmail]/Spam";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
     pub id: String,
@@ -33,6 +36,9 @@ pub struct Entry {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FolderMap {
     pub all_mail: String,
+    /// Special-use roles (RFC 6154), with Gmail's names when LIST flags none.
+    pub trash: String,
+    pub spam: String,
     pub entries: Vec<Entry>,
 }
 
@@ -81,15 +87,28 @@ pub fn build(list: &[ListEntry]) -> FolderMap {
         });
     }
     entries.sort_by_cached_key(|e| (rank(&e.id), e.name.to_lowercase()));
-    FolderMap { all_mail: all_mail.to_string(), entries }
+    let role = |id: &str, default: &str| entries.iter().find(|e| e.id == id).map_or(default, |e| e.mailbox.as_str()).to_string();
+    FolderMap { all_mail: all_mail.to_string(), trash: role("trash", DEFAULT_TRASH), spam: role("spam", DEFAULT_SPAM), entries }
 }
 
+/// Search key of the virtual Archive view, in Gmail's own syntax (what its web
+/// UI runs). NOTE: searching `X-GM-LABELS "\\Inbox"` was unreliable for system
+/// labels, so the view is expressed as a Gmail search instead.
+const ARCHIVED: &str = r#"X-GM-RAW "-in:inbox -in:sent -in:drafts""#;
+
 impl FolderMap {
+    fn has_archive_folder(&self) -> bool {
+        self.entries.iter().any(|e| e.id == "archive")
+    }
+
     /// Smart views, then folders; unread counts arrive separately.
     pub fn folders(&self) -> Vec<Folder> {
         let smart = SMART.iter().map(|&(id, name, icon)| (id, name, icon));
         let rest = self.entries.iter().map(|e| (e.id.as_str(), e.name.as_str(), e.icon));
-        smart.chain(rest).map(|(id, name, icon)| Folder { id: id.into(), name: name.into(), icon, unread: 0 }).collect()
+        // NOTE: Gmail has no Archive folder: archived mail is only in All Mail, so
+        // the view is virtual. An account that does flag one keeps its real folder.
+        let archive = (!self.has_archive_folder()).then_some(("archive", "Archive", icons::folder::ARCHIVE));
+        smart.chain(archive).chain(rest).map(|(id, name, icon)| Folder { id: id.into(), name: name.into(), icon, unread: 0 }).collect()
     }
 
     /// Mailbox and search keys of a view. `since` is today's date as IMAP
@@ -100,9 +119,29 @@ impl FolderMap {
             "inbox" => ("INBOX".to_string(), vec![]),
             "today" => (self.all_mail.clone(), vec![format!("SINCE {since}")]),
             "starred" => (self.all_mail.clone(), vec!["FLAGGED".to_string()]),
+            // Archived = in All Mail, but not in the Inbox (nor only sent or a draft).
+            "archive" if !self.has_archive_folder() => (self.all_mail.clone(), vec![ARCHIVED.to_string()]),
             id => (self.entries.iter().find(|e| e.id == id).ok_or(MailError::NotFound)?.mailbox.clone(), vec![]),
         };
         Ok(Target { mailbox, criteria })
+    }
+
+    /// Where a move lands: a view or folder id, or else a raw mailbox name
+    /// (what an Undo carries, since it knows the mailbox a message came from).
+    pub fn target(&self, id_or_mailbox: &str) -> Option<String> {
+        match id_or_mailbox {
+            // NOTE: the roles resolve even when the account's LIST left their folder out.
+            "trash" => return Some(self.trash.clone()),
+            "spam" => return Some(self.spam.clone()),
+            "archive" => return Some(self.all_mail.clone()),
+            _ => {}
+        }
+        if let Some(m) = self.mailbox_of(id_or_mailbox) {
+            return Some(m);
+        }
+        let known = [self.all_mail.as_str(), self.trash.as_str(), self.spam.as_str()];
+        let raw = known.into_iter().chain(self.entries.iter().map(|e| e.mailbox.as_str()));
+        raw.chain(["INBOX"]).find(|m| m.eq_ignore_ascii_case(id_or_mailbox)).map(str::to_string)
     }
 
     /// Mailbox name behind a sidebar id, for STATUS.

@@ -1,34 +1,10 @@
 // DUMMY
 //! The commands as sent on the wire, through a recording fake session.
 
-use super::flags::{commands, is_store_command, store_command};
-use super::plan::{Flag, Step};
-use super::*;
-use crate::mail::{BulkAction, MailError, message_id};
-
-/// Records what a real session would have sent, as text.
-#[derive(Default)]
-struct FakeWire {
-    sent: Vec<String>,
-    /// The mailbox whose SELECT is refused.
-    refuse: Option<String>,
-}
-
-#[async_trait::async_trait]
-impl super::flags::Wire for FakeWire {
-    async fn select(&mut self, mailbox: &str) -> Result<(), MailError> {
-        if self.refuse.as_deref() == Some(mailbox) {
-            return Err(MailError::NotFound);
-        }
-        self.sent.push(format!("SELECT {mailbox}"));
-        Ok(())
-    }
-
-    async fn uid_store(&mut self, commands: &[String]) -> Result<(), MailError> {
-        self.sent.extend(commands.iter().cloned());
-        Ok(())
-    }
-}
+use super::fake_wire::FakeWire;
+use super::flags::{commands, is_store_command, run_flags, store_command};
+use super::plan::{Flag, Step, plan};
+use crate::mail::{BulkAction, MailError, Validity, message_id};
 
 /// Generated UIDs in a generated mailbox, as the list would hold them.
 fn generate_sample_ids(mailbox: &str, n: u32) -> Vec<String> {
@@ -65,7 +41,7 @@ async fn a_step_selects_then_stores() {
     let ids = vec![message_id("INBOX", 12), message_id("INBOX", 5)];
     let mut wire = FakeWire::default();
 
-    run_flags(&mut wire, &plan(&ids, &BulkAction::MarkRead).unwrap()).await.unwrap();
+    run_flags(&mut wire, &plan(&ids, &BulkAction::MarkRead).unwrap(), &Validity::new()).await.unwrap();
     assert_eq!(wire.sent, ["SELECT INBOX", "UID STORE 5,12 +FLAGS.SILENT (\\Seen)"]);
 }
 
@@ -76,13 +52,31 @@ async fn each_mailbox_gets_its_own_select_and_a_failure_stops_the_rest() {
     let steps = plan(&ids, &BulkAction::Unstar).unwrap();
 
     let mut wire = FakeWire::default();
-    run_flags(&mut wire, &steps).await.unwrap();
+    run_flags(&mut wire, &steps, &Validity::new()).await.unwrap();
     assert_eq!(wire.sent.len(), 4);
     assert_eq!(wire.sent[0], "SELECT INBOX");
     assert!(wire.sent[1].starts_with("UID STORE ") && wire.sent[1].ends_with("-FLAGS.SILENT (\\Flagged)"));
     assert_eq!(wire.sent[2], "SELECT [Gmail]/All Mail");
 
     let mut refusing = FakeWire { refuse: Some("INBOX".into()), ..Default::default() };
-    assert_eq!(run_flags(&mut refusing, &steps).await, Err(MailError::NotFound));
+    assert_eq!(run_flags(&mut refusing, &steps, &Validity::new()).await, Err(MailError::NotFound));
     assert!(refusing.sent.is_empty(), "nothing was sent after the refusal");
+}
+
+#[tokio::test]
+async fn a_renumbered_mailbox_gets_no_flag_write() {
+    let ids = generate_sample_ids("INBOX", 3);
+    let steps = plan(&ids, &BulkAction::MarkRead).unwrap();
+
+    // The cache listed INBOX under validity 7; the server now says 8.
+    let known = Validity::from([("INBOX".to_string(), 7)]);
+    let mut wire = FakeWire { validity: [("INBOX".to_string(), 8)].into(), ..Default::default() };
+
+    assert_eq!(run_flags(&mut wire, &steps, &known).await, Err(MailError::MailboxChanged));
+    assert_eq!(wire.sent, ["SELECT INBOX"], "only the SELECT went out, no STORE");
+
+    // The same value passes.
+    let mut same = FakeWire { validity: [("INBOX".to_string(), 7)].into(), ..Default::default() };
+    run_flags(&mut same, &steps, &known).await.unwrap();
+    assert!(same.sent.iter().any(|c| c.starts_with("UID STORE")));
 }

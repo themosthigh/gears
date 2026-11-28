@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use async_trait::async_trait;
 use futures::stream::BoxStream;
 
-use super::{BulkAction, Folder, MailQuery, Message, MessageSummary, Page, PageRequest, ThreadMessage};
+use super::{ApplyReport, Validity, BulkAction, Folder, MailQuery, Message, MessageSummary, Page, PageRequest, ThreadMessage};
 use crate::auth::Account;
 
 /// View ids understood by every source, besides real folder ids.
@@ -61,6 +61,14 @@ pub trait MailSource: Send + Sync {
 
     /// Applies `action` to every message in `ids`.
     async fn apply(&self, acct: &Account, ids: &[String], action: &BulkAction) -> anyhow::Result<()>;
+
+    /// Like [`Self::apply`], but answers per id and takes the UIDVALIDITY the
+    /// caller knows, so a renumbered mailbox is refused instead of written to.
+    /// A source that cannot map ids keeps this default.
+    async fn apply_report(&self, acct: &Account, ids: &[String], action: &BulkAction, _guard: &Validity) -> anyhow::Result<ApplyReport> {
+        self.apply(acct, ids, action).await?;
+        Ok(ApplyReport::all_done(ids))
+    }
 
     /// Replies in the thread of `message_id`; returns the stored message.
     async fn send(&self, acct: &Account, message_id: &str, body: &str) -> anyhow::Result<ThreadMessage>;
