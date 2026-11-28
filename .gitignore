@@ -3,3 +3,4 @@ credentials.json
 tokens.json
 *.enc
 key.bin
+/.worktrees

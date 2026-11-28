@@ -14,6 +14,7 @@ Add decent spacing to separate parts of functions or struct ... that do differen
 
 Commits should be incremental changes that are easy to review. Agents are not allowed to commit changes before being reviewed by a human. Attribution is not allowed as indicating so is free advertising to AI companies (this is inherently evil), as such, commits messages must be prefixed with `evil-` as in `evil-feat(email): ...`, messages should be human readable and verb/action based. 50 characters target for the message (excluding the prefix section) and 72 character width for the description. 
 
+Worktrees go under ./.worktrees/<feat-with-dashes> and rebase main before merging.
 
 ## Documentation
 
