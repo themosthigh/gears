@@ -40,6 +40,7 @@ pub(super) fn message_of(mailbox: &str, row: &RemoteRow) -> Message {
         date: me.time.clone(),
         body: body.clone(),
         is_me: false,
+        ..Default::default()
     };
     Message { summary: me, to: row.from_addr.clone(), body, thread: vec![turn] }
 }

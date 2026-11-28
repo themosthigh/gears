@@ -6,6 +6,7 @@ use fake::rand::{RngExt, SeedableRng};
 
 use super::calendar;
 use super::sample_gen::{generate_sample_body, seed};
+use super::sample_rich::generate_sample_rich;
 use super::ThreadMessage;
 use crate::auth::Account;
 
@@ -60,13 +61,18 @@ pub fn generate_sample_thread(
             (other.0.clone(), other.1.clone(), acct.email.clone())
         };
 
+        let body = generate_sample_body(&mut rng);
+        // NOTE: its own seed, so HTML and files never shift what the draws above produce.
+        let rich = generate_sample_rich(seed(acct) ^ ((id as u64) << 8 | k as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93), &body);
         out.push(ThreadMessage {
             id: format!("{id}.{k}"),
             from,
             from_addr,
             to,
             date: format!("{}, {time}", calendar::heading(today - age - days_back)),
-            body: generate_sample_body(&mut rng),
+            body,
+            html: rich.html,
+            attachments: rich.attachments,
             is_me: me,
         });
     }
@@ -111,6 +117,7 @@ mod tests {
             date: String::new(),
             body: String::new(),
             is_me: me,
+            ..Default::default()
         };
         let t = [m("Ana Silva", false), m("Me", true), m("Ana Silva", false)];
         assert_eq!(participants(&t), "Ana, me");

@@ -1,15 +1,30 @@
 // DUMMY
 //! Reader pane: star / unread toggles, reply and more menu, message body.
 
+mod attachment_files;
+mod attachments;
 mod body;
+mod body_view;
 mod card;
+mod card_header;
 mod composer;
 mod composer_layout;
 mod composer_parts;
 mod composer_wire;
+mod ctx;
+#[cfg(test)]
+mod gui_probe_tests;
+#[cfg(test)]
+mod gui_probe_width_tests;
+mod images_banner;
+mod page;
+mod sanitize;
 mod state;
+mod style;
 mod thread;
 mod update;
+mod web_env;
+mod web_setup;
 
 use std::sync::Arc;
 
@@ -118,7 +133,13 @@ impl Component for MessageView {
                 },
                 #[name = "scroller"]
                 add_named[Some("message")] = &gtk::ScrolledWindow {
+                    // NOTE: with Never, the child's minimum width is the scroller's;
+                    // nothing inside may ask for more than the pane (see body_view).
                     set_hscrollbar_policy: gtk::PolicyType::Never,
+                    set_propagate_natural_width: false,
+                    // The page colour of a list view, so messages read on white
+                    // (dark in dark mode) like Gmail.
+                    add_css_class: "view",
                     #[wrap(Some)]
                     set_child = &adw::Clamp {
                         set_maximum_size: 720,
@@ -133,15 +154,17 @@ impl Component for MessageView {
                             #[name = "subject"]
                             gtk::Label {
                                 set_wrap: true,
+                                // WARN: without WordChar a long subject token sets the pane's minimum width.
+                                set_wrap_mode: gtk::pango::WrapMode::WordChar,
+                                set_hexpand: true,
                                 set_xalign: 0.0,
                                 set_selectable: true,
-                                add_css_class: "title-1",
-                                add_css_class: "accent",
+                                add_css_class: "title-2",
                             },
                             #[name = "thread_box"]
                             gtk::Box {
                                 set_orientation: gtk::Orientation::Vertical,
-                                set_spacing: 8,
+                                set_spacing: 0,
                             },
                         },
                     },
@@ -151,6 +174,7 @@ impl Component for MessageView {
     }
 
     fn init(source: Self::Init, root: Self::Root, sender: ComponentSender<Self>) -> ComponentParts<Self> {
+        style::install();
         let s = sender.clone();
         let reply = composer::ReplyBox::new(move |text| s.input(Msg::Send(text)));
         let read_only = source.read_only();

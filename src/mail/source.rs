@@ -43,6 +43,13 @@ pub trait MailSource: Send + Sync {
 
     async fn message(&self, acct: &Account, id: &str) -> anyhow::Result<Message>;
 
+    /// Decoded bytes of one attachment (or inline part), fetched on demand;
+    /// `message_id` is a `ThreadMessage::id` and `attachment_id` an
+    /// `Attachment::id`. Never marks the message as read.
+    async fn attachment(&self, _acct: &Account, _message_id: &str, _attachment_id: &str) -> anyhow::Result<Vec<u8>> {
+        Err(super::MailError::Unsupported.into())
+    }
+
     /// What the source already has locally, answered instantly and possibly
     /// out of date (a cache). `None` when it has nothing, which is also the
     /// answer of sources without a cache. The authoritative methods above

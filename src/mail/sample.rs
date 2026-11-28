@@ -10,6 +10,7 @@ use futures::stream::BoxStream;
 
 use super::sample_gen::{Generated, generate_sample_messages};
 use super::sample_live;
+use super::sample_rich::sample_bytes;
 use super::source::SMART_VIEWS;
 use super::{
     BulkAction, Folder, MailQuery, MailSource, Message, MessageSummary, Page, PageRequest, ThreadMessage, calendar,
@@ -117,6 +118,17 @@ impl MailSource for SampleSource {
         Ok(())
     }
 
+    async fn attachment(&self, acct: &Account, message_id: &str, attachment_id: &str) -> anyhow::Result<Vec<u8>> {
+        let all = mailbox(acct);
+        let part = all
+            .iter()
+            .flat_map(|g| &g.message.thread)
+            .find(|t| t.id == message_id)
+            .and_then(|t| t.attachments.iter().find(|a| a.id == attachment_id))
+            .ok_or(super::MailError::NotFound)?;
+        Ok(sample_bytes(part))
+    }
+
     async fn send(&self, acct: &Account, message_id: &str, body: &str) -> anyhow::Result<ThreadMessage> {
         let body = body.trim();
         if body.is_empty() {
@@ -135,6 +147,7 @@ impl MailSource for SampleSource {
             date: format!("{}, {:02}:{:02}", calendar::heading(calendar::today()), secs % 86_400 / 3600, secs % 3600 / 60),
             body: body.into(),
             is_me: true,
+            ..Default::default()
         })
     }
 }

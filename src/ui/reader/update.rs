@@ -85,7 +85,9 @@ impl MessageView {
                     Ok(m) => {
                         // A saved copy is on screen: keep the reading position through the redraw.
                         let kept = self.shown.is_some().then(|| widgets.scroller.vadjustment().value());
-                        thread::render(&widgets.subject, &widgets.thread_box, &m);
+                        if let Some(ctx) = self.ctx() {
+                            thread::render(&widgets.subject, &widgets.thread_box, &m, &ctx);
+                        }
                         if let Some(at) = kept {
                             restore_scroll(&widgets.scroller, at);
                         }
@@ -117,7 +119,9 @@ impl MessageView {
                 match res {
                     Ok(m) => {
                         if thread::append(&mut self.thread, m.clone()) {
-                            thread::append_card(&widgets.thread_box, &m);
+                            if let Some(ctx) = self.ctx() {
+                                thread::append_card(&widgets.thread_box, &m, &ctx);
+                            }
                         }
                         self.reply.reset();
                         scroll_to_end(&widgets.scroller);

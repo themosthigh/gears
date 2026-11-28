@@ -88,6 +88,12 @@ impl MessageView {
         self.current.is_some() && !self.read_only
     }
 
+    /// What the cards of the open account need; `None` before one is chosen.
+    pub(super) fn ctx(&self) -> Option<std::rc::Rc<super::ctx::Ctx>> {
+        let acct = self.account.clone()?;
+        Some(std::rc::Rc::new(super::ctx::Ctx::new(self.source.clone(), acct)))
+    }
+
     pub(super) fn error(&self) -> &str {
         match &self.state {
             State::Failed(e) => e,
