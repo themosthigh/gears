@@ -73,8 +73,13 @@ impl Pool {
         acct: &Account,
         mut op: impl for<'a> FnMut(Ctx<'a>) -> BoxFuture<'a, Result<T, MailError>>,
     ) -> Result<T, MailError> {
+        let queued = Instant::now();
         let slot = self.slot(acct);
         let mut slot = slot.lock().await;
+        // NOTE: a long wait here means another operation held the account's one session.
+        if queued.elapsed() > Duration::from_millis(250) {
+            tracing::debug!(target: "gears::imap", waited_ms = queued.elapsed().as_millis() as u64, "waited for the session");
+        }
 
         if slot.session.is_some() && slot.last_used.elapsed() > IDLE_LIMIT {
             Self::drop_session(&mut slot).await;
@@ -88,11 +93,15 @@ impl Pool {
 
             let Slot { session, folders, .. } = &mut *slot;
             let ctx = Ctx { session: session.as_mut().expect("opened above"), folders };
+            let ran = Instant::now();
             let res = match tokio::time::timeout(OP_TIMEOUT, op(ctx)).await {
                 Ok(r) => r,
                 Err(_) => Err(MailError::Network("the server took too long to answer".into())),
             };
             slot.last_used = Instant::now();
+            if ran.elapsed() > Duration::from_secs(2) || res.is_err() {
+                tracing::debug!(target: "gears::imap", ran_ms = ran.elapsed().as_millis() as u64, failed = res.is_err(), retried, "session operation");
+            }
 
             match res {
                 Err(e) if e.is_retryable() && !retried => {
