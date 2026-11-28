@@ -61,3 +61,15 @@ fn read_only_sources_keep_the_non_writing_entries() {
         assert!(!keep.is_write(), "{keep:?} must stay usable");
     }
 }
+
+#[test]
+fn archive_and_trash_views_offer_the_way_back() {
+    assert!(list("archive", 1, false).contains(&Entry::Unarchive));
+    assert!(!list("archive", 1, false).contains(&Entry::Archive));
+    assert!(list("trash", 1, false).contains(&Entry::Untrash));
+    // Neither shows up elsewhere.
+    for view in ["inbox", "all", "spam"] {
+        let l = list(view, 1, false);
+        assert!(!l.contains(&Entry::Unarchive) && !l.contains(&Entry::Untrash), "{view}");
+    }
+}

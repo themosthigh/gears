@@ -133,6 +133,17 @@ impl RowHandle {
         });
         self.row.add_controller(motion);
 
+        // The model decides what is ticked: whatever flips the box on its own
+        // (a click that slipped through, keyboard activation) is put back until
+        // `set_selection` records the new state.
+        let mode = self.mode.clone();
+        self.check.connect_toggled(move |c| {
+            let want = mode.get().1;
+            if c.is_active() != want {
+                c.set_active(want);
+            }
+        });
+
         // Checkbox click: claim it so the row is not activated, and read Shift.
         let click = gtk::GestureClick::new();
         click.set_propagation_phase(gtk::PropagationPhase::Capture);
@@ -178,23 +189,5 @@ pub fn date_header(day: &str) -> gtk::Label {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn checkbox_slot_rules() {
-        assert!(!check_visible(false, false, false));
-        assert!(check_visible(true, false, false));
-        assert!(check_visible(false, true, false));
-        assert!(check_visible(false, false, true));
-    }
-
-    #[test]
-    fn thread_count_only_for_conversations() {
-        let mut m = MessageSummary { from: "Ana Silva".into(), participants: "Ana, me".into(), ..Default::default() };
-        m.thread_count = 1;
-        assert_eq!(sender_text(&m), "Ana Silva");
-        m.thread_count = 3;
-        assert_eq!(sender_text(&m), "Ana, me (3)");
-    }
-}
+#[path = "row_tests.rs"]
+mod tests;

@@ -20,8 +20,11 @@ pub enum MailError {
     Stale,
     /// The server refused or garbled a request. Carries no mail content.
     Protocol(String),
-    /// The source cannot fetch attachment bytes.
+    /// The source cannot do this (an action it has no capability for, or attachment bytes).
     Unsupported,
+    /// The mailbox was renumbered (UIDVALIDITY changed) since the UI listed it;
+    /// nothing was written.
+    MailboxChanged,
 }
 
 impl MailError {
@@ -49,7 +52,8 @@ impl fmt::Display for MailError {
             Self::NotFound => write!(f, "That message or folder no longer exists"),
             Self::Stale => write!(f, "Couldn't refresh; showing saved mail"),
             Self::Protocol(e) => write!(f, "The mail server said no: {e}"),
-            Self::Unsupported => write!(f, "This account cannot open attachments yet"),
+            Self::MailboxChanged => write!(f, "This folder changed on the server; refresh it and try again"),
+            Self::Unsupported => write!(f, "Gears cannot do that on this account yet"),
         }
     }
 }

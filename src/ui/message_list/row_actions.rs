@@ -8,18 +8,11 @@ use super::menu_popover::MenuCtx;
 use super::state::{MessageList, Out};
 
 impl MessageList {
-    /// Opens a message in the reader; it counts as read.
+    /// Opens a message in the reader; it counts as read when the
+    /// setting says so (see `auto_read.rs`).
     pub(super) fn activate(&mut self, id: &str, sender: &ComponentSender<Self>) {
         self.selected = Some(id.to_string());
-        // NOTE: a read-only source cannot keep the flag, so the row stays as
-        // the server has it instead of pretending.
-        if !self.read_only {
-            if self.all.iter().any(|m| m.id == id && m.unread) {
-                self.unread_delta(-1, sender);
-            }
-            // TODO: persist the read flag through `MailSource::apply`.
-            self.update_all(id, |m| m.unread = false);
-        }
+        self.auto_read(id, sender);
         if let Some(m) = self.all.iter().find(|m| m.id == id) {
             let _ = sender.output(Out::Selected(m.clone()));
         }
@@ -39,7 +32,7 @@ impl MessageList {
 
         let moves = super::actions::move_targets(&self.folders, &self.view);
         let list = context_menu::entries(&av, ids.len(), self.selection.contains(id), !moves.is_empty());
-        let ctx = MenuCtx { row_id: id, ids: &ids, read_only: self.read_only };
+        let ctx = MenuCtx { row_id: id, ids: &ids, read_only: self.read_only, flags: self.flags };
         context_menu::show(&row, at, &list, &moves, &ctx, sender);
     }
 

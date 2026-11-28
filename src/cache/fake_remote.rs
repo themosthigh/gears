@@ -55,6 +55,8 @@ pub(super) struct Inner {
     pub(super) log: Vec<&'static str>,
     /// Operations that never answer (a dead connection that stays silent).
     pub(super) hung: Vec<&'static str>,
+    /// Flag changes through `MailSource::apply` work (off: read-only, as before).
+    pub(super) writable: bool,
 }
 
 impl Inner {

@@ -3,6 +3,7 @@ mod cache;
 mod mail;
 mod net;
 mod people;
+mod prefs;
 mod ui;
 
 use relm4::RelmApp;

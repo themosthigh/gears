@@ -18,7 +18,7 @@ use crate::ui::{components::menu_item::{item, lock, relabel}, icons};
 pub struct SelectionToolbar {
     root: adw::HeaderBar,
     check: gtk::CheckButton,
-    /// Set while the checkbox is changed from code, so it does not click itself.
+    /// Set while the checkbox changes from code (no click).
     quiet: Rc<Cell<bool>>,
     count: gtk::Label,
     archive: gtk::Button,
@@ -28,8 +28,9 @@ pub struct SelectionToolbar {
     unread: gtk::Button,
     star: gtk::Button,
     move_list: gtk::Box,
-    /// Write actions, which a read-only source disables.
-    writes: Vec<gtk::Widget>,
+    /// Archive, spam, delete and move (`Caps::move_`), and the More menu (`Caps::flags`).
+    moves: Vec<gtk::Widget>,
+    flag_menu: gtk::Widget,
     read_only: Cell<bool>,
     /// Folder ids the move list was built for.
     move_key: RefCell<Vec<String>>,
@@ -55,7 +56,6 @@ fn popover_box(into: &gtk::MenuButton) -> gtk::Box {
 impl SelectionToolbar {
     pub fn new(sender: &ComponentSender<MessageList>) -> Self {
         let root = adw::HeaderBar::new();
-
         let clear = gtk::Button::from_icon_name(icons::chrome::CLOSE);
         clear.set_tooltip_text(Some("Clear selection (Esc)"));
         let s = sender.clone();
@@ -127,24 +127,24 @@ impl SelectionToolbar {
             root.pack_end(b);
         }
 
-        let writes = [&archive, &spam, &delete].map(|b| b.clone().upcast::<gtk::Widget>()).into_iter();
-        let writes = writes.chain([mv.upcast::<gtk::Widget>(), more.upcast::<gtk::Widget>()]).collect();
+        let moves = [&archive, &spam, &delete].map(|b| b.clone().upcast::<gtk::Widget>()).into_iter();
+        let moves = moves.chain([mv.upcast::<gtk::Widget>()]).collect();
 
         SelectionToolbar {
             root, check, quiet, count, archive, spam, delete, read, unread, star, move_list,
-            writes,
+            moves,
+            flag_menu: more.upcast::<gtk::Widget>(),
             read_only: Cell::new(false),
             move_key: RefCell::default(),
             sender: sender.clone(),
         }
     }
 
-    /// Greys out every write action; selecting and clearing keep working.
-    pub fn set_read_only(&self, on: bool) {
-        self.read_only.set(on);
-        if on {
-            self.writes.iter().for_each(lock);
-        }
+    /// Greys out the kinds of action the source cannot persist (selecting keeps working).
+    pub fn set_caps(&self, flags: bool, move_: bool) {
+        self.read_only.set(!move_);
+        self.moves.iter().filter(|_| !move_).for_each(lock);
+        Some(&self.flag_menu).filter(|_| !flags).map(lock);
     }
 
     pub fn widget(&self) -> &adw::HeaderBar {

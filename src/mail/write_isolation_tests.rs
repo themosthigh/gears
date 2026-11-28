@@ -1,7 +1,9 @@
 // DUMMY
-//! Guard for the read-only promise: no mail source file may contain a command
-//! that changes the mailbox or sends mail. Comments and test code are left
-//! out, so documentation can still name the commands.
+//! Guard for where mail-changing code may live. STORE / APPEND / COPY / MOVE /
+//! EXPUNGE and friends, SMTP and `lettre` are allowed only under the write
+//! modules (`imap/write/`, later `smtp/`); every other production file must
+//! stay clean. Comments and test code are left out, so documentation can
+//! still name the commands.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -20,9 +22,13 @@ const FORBIDDEN_WORDS: [&str; 14] = [
     "SMTP", "smtp", "lettre", "AUTHENTICATE_WRITE",
 ];
 
-/// Files allowed to use a raw call, and why: `raw.rs` pipelines the fixed
-/// FETCH / SEARCH templates of `session.rs`.
-const RAW_ALLOWED: [(&str, &str); 1] = [("raw.rs", ".run_command(")];
+/// Directories (relative to `src/mail`) where writing is the whole point.
+// NOTE: add `smtp/` here when the sending module lands (M5).
+const WRITE_DIRS: [&str; 2] = ["imap/write/", "smtp/"];
+
+/// Files outside the write directories allowed one raw call, and why: `raw.rs`
+/// pipelines the fixed templates handed to it by `session.rs` and `write/`.
+const RAW_ALLOWED: [(&str, &str); 1] = [("imap/raw.rs", ".run_command(")];
 
 /// Code without comments and without `#[cfg(test)]` items.
 fn production_code(src: &str) -> String {
@@ -56,8 +62,11 @@ fn production_code(src: &str) -> String {
     out
 }
 
-/// Every forbidden thing found in `code`.
+/// Every forbidden thing found in `code` of `file` (a path relative to `src/mail`).
 fn violations(file: &str, code: &str) -> Vec<String> {
+    if WRITE_DIRS.iter().any(|d| file.starts_with(d)) {
+        return Vec::new();
+    }
     let mut found = Vec::new();
     for call in FORBIDDEN_CALLS {
         let allowed = RAW_ALLOWED.iter().any(|(f, c)| *f == file && *c == call);
@@ -85,9 +94,10 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 #[test]
-fn no_mail_source_can_write_or_send() {
+fn only_the_write_modules_can_write_or_send() {
     let mut files = Vec::new();
-    sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src/mail"), &mut files);
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/mail");
+    sources(&root, &mut files);
     assert!(files.len() > 10, "the scan found too few files: {files:?}");
 
     let mut found = Vec::new();
@@ -97,10 +107,11 @@ fn no_mail_source_can_write_or_send() {
         if name.ends_with("_tests.rs") || name == "fixtures.rs" {
             continue;
         }
+        let rel = path.strip_prefix(&root).expect("under src/mail").to_string_lossy().replace('\\', "/");
         let code = production_code(&fs::read_to_string(&path).expect("readable source"));
-        found.extend(violations(&name, &code));
+        found.extend(violations(&rel, &code));
     }
-    assert!(found.is_empty(), "mutating commands in the mail sources: {found:#?}");
+    assert!(found.is_empty(), "mutating commands outside the write modules: {found:#?}");
 }
 
 #[test]
@@ -130,6 +141,13 @@ fn the_scan_catches_what_it_should() {
     assert!(check("let restore_point = 1; let deleted = 2; BulkAction::DeleteForever;").is_empty());
 
     // Only the file that needs a raw call may have it.
-    assert!(violations("raw.rs", "s.run_command(c)").is_empty());
-    assert!(!violations("session.rs", "s.run_command(c)").is_empty());
+    assert!(violations("imap/raw.rs", "s.run_command(c)").is_empty());
+    assert!(!violations("imap/session.rs", "s.run_command(c)").is_empty());
+
+    // The write directories are the one place mutating commands may live.
+    let write = "let c = \"UID STORE 1 +FLAGS.SILENT (\\\\Seen)\"; s.select(\"INBOX\");";
+    assert!(violations("imap/write/flags.rs", write).is_empty());
+    assert!(violations("smtp/send.rs", "use lettre::Message; // SMTP").is_empty());
+    assert!(!violations("imap/flags.rs", write).is_empty());
+    assert!(!violations("imap/write_flags.rs", write).is_empty(), "a look-alike name is not the directory");
 }

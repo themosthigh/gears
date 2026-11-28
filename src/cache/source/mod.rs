@@ -3,9 +3,10 @@
 //! it in step with the server it wraps.
 //!
 //! WARN: no path from here reaches the server except through the wrapped
-//! source and the `MailboxSync` observer. `apply` and `send` are delegated
-//! to the wrapped (read-only) source, so they fail with `MailError::ReadOnly`
-//! and never touch the database.
+//! source and the `MailboxSync` observer. `send` is delegated untouched.
+//! `apply` goes to the wrapped source first; only when the server accepted it
+//! does `write_through` patch the saved rows, so a refused change (a
+//! read-only source, an offline server) never touches the database.
 
 mod list;
 pub(super) mod live;
@@ -22,10 +23,11 @@ use async_trait::async_trait;
 use futures::stream::BoxStream;
 
 use super::backfill;
+use super::write_through;
 use super::hub::CacheHub;
 use super::store::Store;
 use crate::auth::Account;
-use crate::mail::{BulkAction, Folder, MailQuery, MailSource, MailboxSync, Message, MessageSummary, Page, PageRequest, ThreadMessage};
+use crate::mail::{ApplyReport, Validity, BulkAction, Caps, Folder, MailQuery, MailSource, MailboxSync, Message, MessageSummary, Page, PageRequest, ThreadMessage};
 
 pub struct CachedSource {
     inner: Arc<dyn MailSource>,
@@ -90,7 +92,33 @@ impl MailSource for CachedSource {
     }
 
     async fn apply(&self, acct: &Account, ids: &[String], action: &BulkAction) -> anyhow::Result<()> {
-        self.inner.apply(acct, ids, action).await
+        self.apply_report(acct, ids, action, &Validity::new()).await?.into_result()
+    }
+
+    async fn apply_report(&self, acct: &Account, ids: &[String], action: &BulkAction, guard: &Validity) -> anyhow::Result<ApplyReport> {
+        let store = self.store(acct).await;
+
+        // The UIDVALIDITY the cache holds per mailbox; the source refuses to write on a mismatch.
+        let mut known = Validity::new();
+        if let Some(store) = &store {
+            for mailbox in ids.iter().filter_map(|id| crate::mail::split_id(id)).map(|(m, _)| m).collect::<std::collections::BTreeSet<_>>() {
+                if let Ok(Some(state)) = store.state(mailbox).await {
+                    known.insert(mailbox.to_string(), state.uid_validity);
+                }
+            }
+        }
+        known.extend(guard.iter().map(|(k, v)| (k.clone(), *v)));
+
+        let report = self.inner.apply_report(acct, ids, action, &known).await?;
+
+        // NOTE: the server already has the change; a cache that cannot follow
+        // is only stale until the next sync, so it is logged, not failed.
+        if let Some(store) = store
+            && let Err(e) = write_through::applied(&store, &report, action, &acct.email).await
+        {
+            tracing::warn!(error = %e, "could not patch the saved rows");
+        }
+        Ok(report)
     }
 
     async fn send(&self, acct: &Account, message_id: &str, body: &str) -> anyhow::Result<ThreadMessage> {
@@ -124,8 +152,8 @@ impl MailSource for CachedSource {
         self.saved_message(acct, id).await
     }
 
-    fn read_only(&self) -> bool {
-        self.inner.read_only()
+    fn capabilities(&self) -> Caps {
+        self.inner.capabilities()
     }
 
     fn server_side_filters(&self) -> bool {

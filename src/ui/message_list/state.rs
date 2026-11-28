@@ -17,7 +17,7 @@ use super::scope::Scope;
 use super::selection::{SelectKind, Selection};
 use super::toolbar::SelectionToolbar;
 use crate::auth::Account;
-use crate::mail::{BulkAction, Filter, Folder, MailSource, MessageSummary, Page};
+use crate::mail::{ApplyReport, BulkAction, Filter, Folder, MailSource, Moved, MessageSummary, Page};
 
 pub(super) enum Load {
     Loading,
@@ -33,6 +33,10 @@ pub(super) struct Op {
     pub ids: Vec<String>,
     pub undo: Undo,
     pub unread_delta: i32,
+    /// Share of `unread_delta` per id, for a partial rollback.
+    pub deltas: HashMap<String, i32>,
+    /// What the server accepted, with where each message went. Empty until it answers.
+    pub done: Vec<Moved>,
 }
 
 pub struct MessageList {
@@ -51,8 +55,10 @@ pub struct MessageList {
     pub(super) applied_text: String,
     /// Counts typing bursts; only the last one of a burst runs its search.
     pub(super) search_seq: u64,
-    /// The source can never write: write actions are disabled.
+    /// The source cannot move or delete mail: those actions are disabled.
     pub(super) read_only: bool,
+    /// Read, unread and star persist (`Caps::flags`); opening a row marks it read.
+    pub(super) flags: bool,
     /// The source applies `filter` and the search text itself.
     pub(super) server_filters: bool,
     pub(super) search_open: bool,
@@ -66,6 +72,8 @@ pub struct MessageList {
     /// Cursor, generation counter and in-flight guard of the paged loading.
     pub(super) pager: Pager,
     pub(super) ops: HashMap<u64, Op>,
+    /// Undo pressed before the server answered: (action, view) to reverse once it does.
+    pub(super) deferred: HashMap<u64, (BulkAction, String)>,
     pub(super) next_op: u64,
     /// Row id -> day heading, read by the list's header function.
     pub(super) days: Rc<RefCell<HashMap<String, String>>>,
@@ -140,7 +148,7 @@ pub enum Cmd {
     Folders(String, anyhow::Result<Vec<Folder>>),
     /// The search box rested for the debounce time; carries its burst number.
     SearchDue(u64),
-    Applied(u64, anyhow::Result<()>),
+    Applied(u64, anyhow::Result<ApplyReport>),
     /// Result of the best-effort server side undo.
     Reverted(anyhow::Result<()>),
     /// The source says mail may have arrived in the open view.

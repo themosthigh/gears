@@ -58,7 +58,6 @@ pub mod chrome {
     pub const REFRESH: &str = "view-refresh-symbolic";
     pub const SEARCH: &str = "system-search-symbolic";
     pub const CLOSE: &str = "window-close-symbolic";
-    pub const BACK: &str = "go-previous-symbolic";
     pub const CHEVRON_OPEN: &str = "pan-down-symbolic";
     pub const CHEVRON_CLOSED: &str = "pan-end-symbolic";
 }
@@ -120,7 +119,6 @@ pub const ALL: &[&str] = &[
     chrome::REFRESH,
     chrome::SEARCH,
     chrome::CLOSE,
-    chrome::BACK,
     chrome::CHEVRON_OPEN,
     chrome::CHEVRON_CLOSED,
     account::ACCOUNTS,

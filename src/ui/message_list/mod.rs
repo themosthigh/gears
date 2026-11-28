@@ -2,6 +2,8 @@
 //! Message list pane: date-grouped rows, selection toolbar, paged loading.
 
 mod actions;
+mod auto_read;
+mod undo;
 mod bulk;
 mod context_menu;
 mod filter;
@@ -145,7 +147,7 @@ impl Component for MessageList {
         let switcher = FilterSwitcher::builder().launch(()).forward(sender.input_sender(), Msg::FilterChanged);
         let model = MessageList::new(source, switcher, &sender);
         let widgets = view_output!();
-        model.toolbar.set_read_only(model.read_only);
+        model.toolbar.set_caps(model.flags, !model.read_only);
         widgets.holder.append(model.footer.widget());
 
         wiring::date_headers(&widgets.list_box, model.days.clone());

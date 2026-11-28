@@ -6,11 +6,35 @@ use std::collections::HashMap;
 use async_trait::async_trait;
 use futures::stream::BoxStream;
 
-use super::{BulkAction, Folder, MailQuery, Message, MessageSummary, Page, PageRequest, ThreadMessage};
+use super::{ApplyReport, Validity, BulkAction, Folder, MailQuery, Message, MessageSummary, Page, PageRequest, ThreadMessage};
 use crate::auth::Account;
 
 /// View ids understood by every source, besides real folder ids.
 pub const SMART_VIEWS: [&str; 4] = ["all", "inbox", "today", "starred"];
+
+/// What a source can really change on the server. The UI gates each kind of
+/// action on its own flag, so a source can grow write support step by step.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Caps {
+    /// Read, unread, star and unstar persist.
+    pub flags: bool,
+    /// Archive, spam, trash, delete and move persist.
+    pub move_: bool,
+    /// Replies and new mail can be sent.
+    pub send: bool,
+    /// Drafts are saved and discarded on the server.
+    pub drafts: bool,
+}
+
+impl Caps {
+    /// A source that can do everything (the sample mailbox).
+    pub const FULL: Caps = Caps { flags: true, move_: true, send: true, drafts: true };
+
+    #[allow(dead_code)]
+    pub fn any(self) -> bool {
+        self.flags || self.move_ || self.send || self.drafts
+    }
+}
 
 /// The UI only depends on this trait; see `ImapSource` and `SampleSource`.
 #[async_trait]
@@ -37,6 +61,14 @@ pub trait MailSource: Send + Sync {
 
     /// Applies `action` to every message in `ids`.
     async fn apply(&self, acct: &Account, ids: &[String], action: &BulkAction) -> anyhow::Result<()>;
+
+    /// Like [`Self::apply`], but answers per id and takes the UIDVALIDITY the
+    /// caller knows, so a renumbered mailbox is refused instead of written to.
+    /// A source that cannot map ids keeps this default.
+    async fn apply_report(&self, acct: &Account, ids: &[String], action: &BulkAction, _guard: &Validity) -> anyhow::Result<ApplyReport> {
+        self.apply(acct, ids, action).await?;
+        Ok(ApplyReport::all_done(ids))
+    }
 
     /// Replies in the thread of `message_id`; returns the stored message.
     async fn send(&self, acct: &Account, message_id: &str, body: &str) -> anyhow::Result<ThreadMessage>;
@@ -71,9 +103,17 @@ pub trait MailSource: Send + Sync {
         None
     }
 
-    /// True when `apply` and `send` can never succeed; the UI disables them.
+    /// What this source can write. Nothing by default: a source opts in.
+    // NOTE: gate UI actions on this, not on `read_only`, which only says "nothing at all".
+    fn capabilities(&self) -> Caps {
+        Caps::default()
+    }
+
+    /// True when `apply` and `send` can never succeed. Derived from [`Self::capabilities`].
+    // NOTE: the UI gates on capabilities now; this stays as the derived summary.
+    #[allow(dead_code)]
     fn read_only(&self) -> bool {
-        false
+        !self.capabilities().any()
     }
 
     /// True when the source narrows listings itself (filter and search over

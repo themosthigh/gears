@@ -26,6 +26,8 @@ pub struct MessageView {
     pub(super) reply: ReplyBox,
     /// The source can never write: flags, labels and sending are disabled.
     pub(super) read_only: bool,
+    /// `Caps::flags`: star and unread can be written.
+    pub(super) flags: bool,
     /// Reply was asked for before the message finished loading.
     pub(super) pending_focus: bool,
     /// What the cards currently show; an identical answer does not redraw them.
@@ -82,6 +84,16 @@ impl MessageView {
     /// Tooltip of a write action: why it is off, or what it does.
     pub(super) fn tip(&self, normal: &'static str) -> &'static str {
         if self.read_only { crate::ui::components::menu_item::READ_ONLY_TIP } else { normal }
+    }
+
+    /// Star and unread only need flag support, which a source can have
+    /// without being able to send.
+    pub(super) fn can_flag(&self) -> bool {
+        self.current.is_some() && self.flags
+    }
+
+    pub(super) fn flag_tip(&self, normal: &'static str) -> &'static str {
+        if self.flags { normal } else { crate::ui::components::menu_item::READ_ONLY_TIP }
     }
 
     /// Whether a write action of the open message can be used.

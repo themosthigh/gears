@@ -21,7 +21,9 @@ impl MessageList {
         sender: &ComponentSender<Self>,
     ) -> Self {
         MessageList {
-            read_only: source.read_only(),
+            // NOTE: gated on capabilities, so a source that only does flags still works.
+            read_only: !source.capabilities().move_,
+            flags: source.capabilities().flags,
             server_filters: source.server_side_filters(),
             source,
             account: None,
@@ -41,6 +43,7 @@ impl MessageList {
             load: Load::Loading,
             pager: Default::default(),
             ops: Default::default(),
+            deferred: Default::default(),
             next_op: 0,
             days: Rc::default(),
             rows: vec![],
@@ -100,6 +103,7 @@ impl MessageList {
         self.selection.clear();
         self.selected = None;
         self.ops.clear();
+        self.deferred.clear();
         self.dirty = true;
     }
 

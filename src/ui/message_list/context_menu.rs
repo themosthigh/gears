@@ -22,6 +22,10 @@ pub enum Entry {
     /// `true` adds a star, `false` removes it.
     Star(bool),
     Archive,
+    /// Archive view: moves back to the Inbox.
+    Unarchive,
+    /// Trash view: moves back to the Inbox.
+    Untrash,
     Spam,
     NotSpam,
     MoveTo,
@@ -38,8 +42,15 @@ impl Entry {
     pub fn is_write(&self) -> bool {
         matches!(
             self,
-            Entry::Read | Entry::Unread | Entry::Star(_) | Entry::Archive | Entry::Spam | Entry::NotSpam | Entry::MoveTo | Entry::Delete(_)
+            Entry::Read | Entry::Unread | Entry::Star(_) | Entry::Archive | Entry::Unarchive | Entry::Untrash | Entry::Spam | Entry::NotSpam | Entry::MoveTo | Entry::Delete(_)
         )
+    }
+}
+
+impl Entry {
+    /// Changes only a flag, which a source may keep even when it cannot move mail.
+    pub fn is_flag(&self) -> bool {
+        matches!(self, Entry::Read | Entry::Unread | Entry::Star(_))
     }
 }
 
@@ -55,13 +66,20 @@ pub fn entries(av: &Available, n: usize, row_selected: bool, has_folders: bool) 
     if row_selected {
         out.push(Entry::Heading(n));
     }
+    // Groups, as in GNOME's own menus: open/reply, flags, moving, then selection.
     if n == 1 {
-        out.extend([Entry::Open, Entry::Reply]);
+        out.extend([Entry::Open, Entry::Reply, Entry::Separator]);
     }
     out.push(if av.mark_read { Entry::Read } else { Entry::Unread });
-    out.push(Entry::Star(av.add_star));
+    out.extend([Entry::Star(av.add_star), Entry::Separator]);
     if av.archive {
         out.push(Entry::Archive);
+    }
+    if av.unarchive {
+        out.push(Entry::Unarchive);
+    }
+    if av.untrash {
+        out.push(Entry::Untrash);
     }
     out.push(if av.not_spam { Entry::NotSpam } else { Entry::Spam });
     if has_folders {

@@ -4,6 +4,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use relm4::gtk;
+use relm4::gtk::prelude::*;
 use relm4::prelude::*;
 
 use super::row::RowHandle;
@@ -66,6 +68,13 @@ impl MessageList {
             all
         });
 
+        // WARN: removing the focused row makes GTK move the focus to another
+        // row and scroll it into view, which jumped the list back to the top
+        // after a delete or an archive. The position is put back afterwards.
+        let removing = ops.iter().any(|op| matches!(op, Op::Remove(_)));
+        let adj = w.scroller.vadjustment();
+        let keep = adj.value();
+
         for op in ops {
             match op {
                 Op::Remove(id) => {
@@ -84,12 +93,35 @@ impl MessageList {
             }
         }
 
+        if removing && keep > 0.0 {
+            restore_scroll(&adj, keep);
+        }
+
         let selecting = !self.selection.is_empty();
         for r in &self.rows {
             r.set_flags(by_id[r.id.as_str()]);
             r.set_selection(selecting, self.selection.contains(&r.id));
         }
     }
+}
+
+/// Puts the scroll position back once GTK has laid the shorter list out (the
+/// range is not known to be smaller until then), clamped to what still fits.
+fn restore_scroll(adj: &gtk::Adjustment, value: f64) {
+    let set = {
+        let adj = adj.clone();
+        move || adj.set_value(value.min((adj.upper() - adj.page_size()).max(0.0)))
+    };
+    set();
+
+    let adj = adj.clone();
+    relm4::gtk::glib::idle_add_local_once(move || {
+        let max = (adj.upper() - adj.page_size()).max(0.0);
+        // Only when the view was thrown to the top: a user scroll in between wins.
+        if adj.value() == 0.0 {
+            adj.set_value(value.min(max));
+        }
+    });
 }
 
 #[cfg(test)]

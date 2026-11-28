@@ -1,35 +1,44 @@
 // DUMMY
-//! The popover widgets of the context menu; what it lists is decided in
+//! The context menu as a real `gtk::PopoverMenu`: a `gio::Menu` model, so
+//! "Move to" is a native submenu (arrow, back header, keyboard navigation)
+//! and disabled entries are disabled actions. What it lists is decided in
 //! `context_menu`.
 
-use crate::ui::icons;
 use relm4::gtk;
+use relm4::gtk::gio;
+use relm4::gtk::glib;
 use relm4::gtk::prelude::*;
 use relm4::prelude::*;
-use relm4::RelmWidgetExt;
 
 use super::actions::Act;
 use super::context_menu::Entry;
 use super::state::{MessageList, Msg};
-use crate::ui::components::menu_item::{item, lock};
 
-fn label_of(e: &Entry) -> (&'static str, &'static str, Option<&'static str>) {
+/// The action group the menu's actions live in (`ctx.<name>`).
+const GROUP: &str = "ctx";
+
+/// Action name, label and accelerator hint of an entry.
+/// NOTE: no icons: an `icon` attribute stops GTK right-aligning the submenu
+/// arrow and the accelerators, and the standard GNOME menus have none.
+fn describe(e: &Entry) -> (&'static str, &'static str, Option<&'static str>) {
     match e {
-        Entry::Open => (icons::message::READ, "Open", Some("Enter")),
-        Entry::Reply => (icons::message::REPLY, "Reply", None),
-        Entry::Read => (icons::message::READ, "Mark as read", None),
-        Entry::Unread => (icons::message::UNREAD, "Mark as unread", None),
-        Entry::Star(true) => (icons::message::STARRED, "Add star", None),
-        Entry::Star(false) => (icons::message::UNSTARRED, "Remove star", None),
-        Entry::Archive => (icons::message::ARCHIVE, "Archive", None),
-        Entry::Spam => (icons::message::SPAM, "Report spam", None),
-        Entry::NotSpam => (icons::message::SPAM, "Not spam", None),
-        Entry::MoveTo => (icons::message::MOVE_TO, "Move to", None),
-        Entry::Delete(false) => (icons::message::DELETE, "Delete", None),
-        Entry::Delete(true) => (icons::message::DELETE, "Delete forever", None),
-        Entry::Select(true) => (icons::account::ACTIVE, "Select", None),
-        Entry::Select(false) => (icons::account::ACTIVE, "Deselect", None),
-        Entry::SelectAll => (icons::message::SELECT_ALL, "Select all", Some("Ctrl+A")),
+        Entry::Open => ("open", "Open", Some("Return")),
+        Entry::Reply => ("reply", "Reply", None),
+        Entry::Read => ("read", "Mark as read", None),
+        Entry::Unread => ("unread", "Mark as unread", None),
+        Entry::Star(true) => ("star", "Add star", None),
+        Entry::Star(false) => ("star", "Remove star", None),
+        Entry::Archive => ("archive", "Archive", None),
+        Entry::Unarchive => ("to-inbox", "Unarchive", None),
+        Entry::Untrash => ("to-inbox", "Restore from trash", None),
+        Entry::Spam => ("spam", "Report spam", None),
+        Entry::NotSpam => ("spam", "Not spam", None),
+        Entry::MoveTo => ("", "Move to", None),
+        Entry::Delete(false) => ("delete", "Delete", None),
+        Entry::Delete(true) => ("delete", "Delete forever", None),
+        Entry::Select(true) => ("select", "Select", None),
+        Entry::Select(false) => ("select", "Deselect", None),
+        Entry::SelectAll => ("select-all", "Select all", Some("<Control>a")),
         Entry::Heading(_) | Entry::Separator => ("", "", None),
     }
 }
@@ -44,6 +53,7 @@ fn message(e: &Entry, row: &str, ids: &[String]) -> Option<Msg> {
         Entry::Unread => on(Act::Unread),
         Entry::Star(_) => on(Act::Star),
         Entry::Archive => on(Act::Archive),
+        Entry::Unarchive | Entry::Untrash => on(Act::Inbox),
         Entry::Spam | Entry::NotSpam => on(Act::Spam),
         Entry::Delete(_) => on(Act::Delete),
         Entry::Select(_) => Msg::RowCheck { id: row.into(), shift: false },
@@ -58,8 +68,61 @@ pub struct MenuCtx<'a> {
     pub row_id: &'a str,
     /// Rows a click acts on (the selection, or just that row).
     pub ids: &'a [String],
-    /// Write entries are disabled.
+    /// Move and delete entries are disabled.
     pub read_only: bool,
+    /// Read, unread and star entries stay enabled even when `read_only`.
+    pub flags: bool,
+}
+
+/// A menu item for `e`, wired to the action `ctx.<name>`.
+fn menu_item(e: &Entry) -> gio::MenuItem {
+    let (name, label, accel) = describe(e);
+    let item = gio::MenuItem::new(Some(label), Some(&format!("{GROUP}.{name}")));
+    if let Some(a) = accel {
+        item.set_attribute_value("accel", Some(&a.to_variant()));
+    }
+    item
+}
+
+/// Registers the action behind `e` once (entries sharing a name, such as the
+/// two star labels, never appear together).
+fn add_action(group: &gio::SimpleActionGroup, e: &Entry, enabled: bool, ctx: &MenuCtx, sender: &ComponentSender<MessageList>) {
+    let (name, ..) = describe(e);
+    let action = gio::SimpleAction::new(name, None);
+    action.set_enabled(enabled);
+
+    let (e, row, ids, s) = (e.clone(), ctx.row_id.to_string(), ctx.ids.to_vec(), sender.clone());
+    action.connect_activate(move |_, _| {
+        if let Some(m) = message(&e, &row, &ids) {
+            s.input(m);
+        }
+    });
+    group.add_action(&action);
+}
+
+/// The "Move to" submenu: one item per folder, all running `ctx.move` with
+/// the folder id as its target.
+fn move_submenu(moves: &[(String, String)]) -> gio::Menu {
+    let sub = gio::Menu::new();
+    for (id, name) in moves {
+        let item = gio::MenuItem::new(Some(name), None);
+        item.set_action_and_target_value(Some(&format!("{GROUP}.move")), Some(&id.to_variant()));
+        sub.append_item(&item);
+    }
+    sub
+}
+
+fn add_move_action(group: &gio::SimpleActionGroup, enabled: bool, ctx: &MenuCtx, sender: &ComponentSender<MessageList>) {
+    let action = gio::SimpleAction::new("move", Some(glib::VariantTy::STRING));
+    action.set_enabled(enabled);
+
+    let (ids, s) = (ctx.ids.to_vec(), sender.clone());
+    action.connect_activate(move |_, target| {
+        if let Some(id) = target.and_then(|t| t.str()) {
+            s.input(Msg::ActOn { act: Act::Move(id.to_string()), ids: ids.clone() });
+        }
+    });
+    group.add_action(&action);
 }
 
 /// Opens the menu on `row` at (`x`, `y`).
@@ -71,83 +134,52 @@ pub fn show(
     ctx: &MenuCtx,
     sender: &ComponentSender<MessageList>,
 ) {
-    let MenuCtx { row_id, ids, read_only } = ctx;
-    let read_only = *read_only;
-    let pop = gtk::Popover::new();
+    let group = gio::SimpleActionGroup::new();
+    let menu = gio::Menu::new();
+    // A heading or a separator starts a new section; items go into the last one.
+    let mut section = gio::Menu::new();
+    let mut title: Option<String> = None;
+
+    let flush = |section: &mut gio::Menu, title: &mut Option<String>| {
+        if section.n_items() > 0 {
+            menu.append_section(title.take().as_deref(), section);
+        }
+        *section = gio::Menu::new();
+    };
+
+    for e in list {
+        match e {
+            Entry::Separator => flush(&mut section, &mut title),
+            Entry::Heading(n) => {
+                flush(&mut section, &mut title);
+                title = Some(format!("{n} selected"));
+            }
+            Entry::MoveTo => {
+                let item = gio::MenuItem::new_submenu(Some("Move to"), &move_submenu(moves));
+                section.append_item(&item);
+                add_move_action(&group, !(ctx.read_only), ctx, sender);
+            }
+            _ => {
+                section.append_item(&menu_item(e));
+                let locked = ctx.read_only && e.is_write() && !(ctx.flags && e.is_flag());
+                add_action(&group, e, !locked, ctx, sender);
+            }
+        }
+    }
+    flush(&mut section, &mut title);
+
+    let pop = gtk::PopoverMenu::from_model(Some(&menu));
+    pop.insert_action_group(GROUP, Some(&group));
     pop.set_parent(row);
     pop.set_has_arrow(false);
     pop.set_halign(gtk::Align::Start);
     pop.set_pointing_to(Some(&gtk::gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
 
-    let main = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    let stack = gtk::Stack::new();
-    stack.add_named(&main, Some("main"));
-
-    for e in list {
-        match e {
-            Entry::Separator => main.append(&gtk::Separator::new(gtk::Orientation::Horizontal)),
-            Entry::Heading(n) => {
-                let h = gtk::Label::new(Some(&format!("{n} selected")));
-                h.add_css_class("heading");
-                h.set_xalign(0.0);
-                h.set_margin_all(6);
-                main.append(&h);
-            }
-            Entry::MoveTo => {
-                let (icon, text, _) = label_of(e);
-                let b = item(icon, &format!("{text}  \u{25b8}"), None);
-                if read_only {
-                    lock(&b);
-                }
-                let st = stack.clone();
-                b.connect_clicked(move |_| st.set_visible_child_name("move"));
-                main.append(&b);
-            }
-            _ => {
-                let (icon, text, accel) = label_of(e);
-                let b = item(icon, text, accel);
-                if read_only && e.is_write() {
-                    lock(&b);
-                }
-                if let Some(msg) = message(e, row_id, ids) {
-                    let (s, p) = (sender.clone(), pop.clone());
-                    let msg = std::cell::RefCell::new(Some(msg));
-                    b.connect_clicked(move |_| {
-                        p.popdown();
-                        if let Some(m) = msg.borrow_mut().take() {
-                            s.input(m);
-                        }
-                    });
-                }
-                main.append(&b);
-            }
-        }
-    }
-
-    // Nested page for "Move to".
-    let page = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    let back = item(icons::chrome::BACK, "Back", None);
-    let st = stack.clone();
-    back.connect_clicked(move |_| st.set_visible_child_name("main"));
-    page.append(&back);
-    for (id, name) in moves {
-        let b = gtk::Button::with_label(name);
-        b.add_css_class("flat");
-        let (s, p, ids, id) = (sender.clone(), pop.clone(), ids.to_vec(), id.clone());
-        b.connect_clicked(move |_| {
-            p.popdown();
-            s.input(Msg::ActOn { act: Act::Move(id.clone()), ids: ids.clone() });
-        });
-        page.append(&b);
-    }
-    stack.add_named(&page, Some("move"));
-
-    pop.set_child(Some(&stack));
     // The popover is rebuilt per opening: unparent once closed (focus returns
     // to the row on its own for auto-hiding popovers).
     pop.connect_closed(|p| {
         let p = p.clone();
-        relm4::gtk::glib::idle_add_local_once(move || p.unparent());
+        glib::idle_add_local_once(move || p.unparent());
     });
     pop.popup();
 }
