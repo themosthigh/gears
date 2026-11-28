@@ -33,15 +33,28 @@ impl Component for Sidebar {
 
     view! {
         adw::ToolbarView {
+            // Row 1: only Refresh (far left) and the menu (far right).
             add_top_bar = &adw::HeaderBar {
-                // The switcher is the title: it spans all the room the menu button leaves.
-                set_title_widget: Some(&model.switcher.root),
+                set_show_title: false,
+
+                pack_start = &gtk::Button {
+                    set_icon_name: icons::chrome::REFRESH,
+                    set_tooltip_text: Some("Refresh"),
+                    connect_clicked => Msg::Refresh,
+                },
 
                 pack_end = &gtk::MenuButton {
                     set_icon_name: icons::chrome::MENU,
                     set_primary: true,
                     set_menu_model: Some(&header::primary_menu()),
                 },
+            },
+
+            // Row 2: the account switcher spans the full width on its own row.
+            add_top_bar = &gtk::Box {
+                set_margin_horizontal: 6,
+                set_margin_bottom: 6,
+                append: &model.switcher.root,
             },
 
             #[wrap(Some)]
@@ -119,6 +132,9 @@ impl Component for Sidebar {
             }
             Msg::AdjustUnread { view, delta } => state::adjust_unread(&mut self.folders, &view, delta),
             Msg::RefreshCounts => self.refresh_counts(&sender),
+            Msg::Refresh => {
+                let _ = sender.output(Out::Refresh);
+            }
             Msg::AddAccount => {
                 let _ = sender.output(Out::AddAccount);
             }
