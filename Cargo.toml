@@ -25,6 +25,7 @@ tokio-util = "0.7.20"
 serde = { version = "1.0.229", features = ["derive"] }
 async-trait = "0.1.92"
 dirs = "7.0.0"
+fake = "5.1"
 
 
 [target.aarch64-apple-darwin]
