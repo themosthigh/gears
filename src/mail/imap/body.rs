@@ -1,10 +1,11 @@
 // DUMMY
-//! Whole messages for the reader: MIME to plain text, attachments as a list.
+//! Whole messages for the reader: MIME to plain text, HTML and attachment metadata.
 
 use mail_parser::{Message, MessageParser, PartKind};
 
 use super::raw::RawFetch;
 use super::dates;
+use super::parts;
 use super::summary::{self, message_id};
 use crate::mail::{Message as Mail, ThreadMessage};
 
@@ -29,24 +30,6 @@ pub fn plain_text(m: &Message<'_>) -> String {
     blocks.join("\n\n")
 }
 
-fn size(bytes: usize) -> String {
-    match bytes {
-        0..=1023 => format!("{bytes} B"),
-        1024..=1_048_575 => format!("{} KB", bytes / 1024),
-        _ => format!("{:.1} MB", bytes as f64 / 1_048_576.0),
-    }
-}
-
-/// "Attachments: a.pdf (12 KB), b.png (3 KB)", or empty.
-// TODO: attachments are only listed; downloading them needs a save dialog.
-pub fn attachment_line(m: &Message<'_>) -> String {
-    let list: Vec<String> = m
-        .attachments()
-        .map(|a| format!("{} ({})", a.attachment_name().unwrap_or("attachment"), size(a.decoded_len())))
-        .collect();
-    if list.is_empty() { String::new() } else { format!("Attachments: {}", list.join(", ")) }
-}
-
 fn addresses(m: &Message<'_>) -> String {
     let list: Vec<String> = m
         .to()
@@ -63,10 +46,7 @@ pub fn thread_message(f: &RawFetch, mailbox: &str, me: &str) -> ThreadMessage {
     let (from, from_addr) = m.map(|m| summary::sender(m, f)).unwrap_or_default();
     let stamp = m.and_then(|m| m.date()).map(|d| d.to_timestamp()).or(f.internal);
 
-    let mut body = m.map(plain_text).unwrap_or_default();
-    if let Some(line) = m.map(attachment_line).filter(|l| !l.is_empty()) {
-        body = if body.is_empty() { line } else { format!("{body}\n\n{line}") };
-    }
+    let body = m.map(plain_text).unwrap_or_default();
 
     ThreadMessage {
         id: message_id(mailbox, f.uid),
@@ -76,6 +56,10 @@ pub fn thread_message(f: &RawFetch, mailbox: &str, me: &str) -> ThreadMessage {
         from,
         from_addr,
         body,
+        // NOTE: attachments are metadata only; the reader shows them as chips
+        // and `MailSource::attachment` fetches the bytes on demand.
+        html: m.and_then(parts::html_body),
+        attachments: m.map(parts::attachments).unwrap_or_default(),
     }
 }
 

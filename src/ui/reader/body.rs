@@ -29,6 +29,11 @@ pub fn blocks(body: &str) -> Vec<Block> {
 pub fn text_label(text: &str) -> gtk::Label {
     let l = gtk::Label::new(Some(text));
     l.set_wrap(true);
+    // NOTE: WordChar lets a URL or token longer than the pane break anywhere;
+    // the default (word) makes the longest word the label's minimum width,
+    // which pushed the whole window wider.
+    l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+    l.set_hexpand(true);
     l.set_xalign(0.0);
     l.set_selectable(true);
     l

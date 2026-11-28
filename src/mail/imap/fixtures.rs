@@ -49,6 +49,9 @@ pub enum Style {
     HtmlOnly,
     Alternative,
     WithAttachment,
+    /// related(alternative(text, html citing `cid:logo@gears`), inline png)
+    /// inside a mixed with a pdf attachment.
+    Rich,
 }
 
 pub struct Built {
@@ -151,6 +154,20 @@ pub fn build(style: Style, rng: &mut StdRng) -> Built {
                 wrap64(&data)
             );
             (format!("Content-Type: multipart/mixed; boundary=\"{b}\"\r\n"), words.clone(), body.into_bytes())
+        }
+        Style::Rich => {
+            let (m, r, a) = ("=_mixed", "=_related", "=_alt");
+            let png = wrap64(&B64.encode(vec![1u8; 120]));
+            let pdf = wrap64(&B64.encode(vec![7u8; 3000]));
+            let body = format!(
+                "--{m}\r\nContent-Type: multipart/related; boundary=\"{r}\"\r\n\r\n\
+                 --{r}\r\nContent-Type: multipart/alternative; boundary=\"{a}\"\r\n\r\n\
+                 --{a}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n{words}\r\n\
+                 --{a}\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>{words}</p><img src=\"cid:logo@gears\">\r\n--{a}--\r\n\
+                 --{r}\r\nContent-Type: image/png\r\nContent-ID: <logo@gears>\r\nContent-Disposition: inline\r\nContent-Transfer-Encoding: base64\r\n\r\n{png}\r\n--{r}--\r\n\
+                 --{m}\r\nContent-Type: application/pdf; name=\"report.pdf\"\r\nContent-Disposition: attachment; filename=\"report.pdf\"\r\nContent-Transfer-Encoding: base64\r\n\r\n{pdf}\r\n--{m}--\r\n"
+            );
+            (format!("Content-Type: multipart/mixed; boundary=\"{m}\"\r\n"), words.clone(), body.into_bytes())
         }
     };
     header.push_str(&ctype);

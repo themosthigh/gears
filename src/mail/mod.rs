@@ -6,11 +6,14 @@ mod error;
 mod ids;
 mod imap;
 mod model;
+mod remote_image;
 mod sample;
 mod sample_gen;
+mod sample_rich;
 mod sample_thread;
 mod source;
 mod sync;
+mod trusted_senders;
 
 #[cfg(test)]
 mod readonly_tests;
@@ -20,7 +23,9 @@ pub use imap::ImapSource;
 // NOTE: pure date formatting, shared so the cache never imports the IMAP layer.
 pub(crate) use imap::list_parts;
 pub(crate) use ids::{message_id, split_id};
-pub use model::{BulkAction, Filter, Folder, MailQuery, Message, MessageSummary, Page, PageRequest, ThreadMessage};
+pub use remote_image::{Image as RemoteImage, fetch as fetch_remote_image};
+pub use model::{Attachment, BulkAction, Filter, Folder, MailQuery, Message, MessageSummary, Page, PageRequest, ThreadMessage};
 pub use sample::SampleSource;
 pub use source::{MailSource, SMART_VIEWS};
+pub use trusted_senders::TrustedSenders;
 pub use sync::{FlagSets, MailboxSync, Member, RemoteBox, RemoteRow};

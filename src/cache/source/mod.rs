@@ -91,6 +91,12 @@ impl MailSource for CachedSource {
         self.message_through(acct, id).await
     }
 
+    /// NOTE: attachment bytes are not saved yet; the wrapped source serves them.
+    // TODO: keep opened attachments under the cache dir, evictable.
+    async fn attachment(&self, acct: &Account, message_id: &str, attachment_id: &str) -> anyhow::Result<Vec<u8>> {
+        self.inner.attachment(acct, message_id, attachment_id).await
+    }
+
     async fn cached_folders(&self, acct: &Account) -> Option<Vec<Folder>> {
         self.saved_folders(acct).await
     }

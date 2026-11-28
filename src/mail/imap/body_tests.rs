@@ -43,15 +43,14 @@ fn html_only_is_converted_to_text() {
 }
 
 #[test]
-fn attachments_are_listed_by_name_and_size() {
+fn attachments_are_metadata_and_stay_out_of_the_text() {
     let m = build(Style::WithAttachment, &mut rng(14));
     let raw = m.raw();
-    let msg = parsed(&raw);
-    assert_eq!(attachment_line(&msg), "Attachments: report.pdf (2 KB)");
-    assert_eq!(plain_text(&msg), m.text.trim());
+    assert_eq!(plain_text(&parsed(&raw)), m.text.trim());
 
     let t = thread_message(&m.full_fetch(5), "INBOX", "me@gmail.com");
-    assert!(t.body.ends_with("Attachments: report.pdf (2 KB)"));
+    assert_eq!(t.body, m.text.trim());
+    assert_eq!((t.attachments.len(), t.attachments[0].filename.as_str()), (1, "report.pdf"));
 }
 
 #[test]
@@ -82,11 +81,4 @@ fn the_opened_message_supplies_the_body_and_flags() {
     assert_eq!(msg.summary.thread_count, 2);
     assert!(msg.summary.starred && !msg.summary.unread);
     assert_eq!(msg.thread.len(), 2);
-}
-
-#[test]
-fn sizes_are_human_readable() {
-    assert_eq!(size(12), "12 B");
-    assert_eq!(size(2048), "2 KB");
-    assert_eq!(size(3 * 1_048_576), "3.0 MB");
 }

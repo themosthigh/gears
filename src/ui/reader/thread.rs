@@ -4,7 +4,10 @@
 use relm4::gtk;
 use relm4::gtk::prelude::*;
 
+use std::rc::Rc;
+
 use super::card;
+use super::ctx::Ctx;
 use crate::mail::{Message, ThreadMessage};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,14 +42,14 @@ pub fn append(thread: &mut Vec<ThreadMessage>, m: ThreadMessage) -> bool {
 
 /// Replaces the children of `into` with the cards of `m`'s thread and sets the
 /// subject, which is shown once above them.
-pub fn render(subject: &gtk::Label, into: &gtk::Box, m: &Message) {
+pub fn render(subject: &gtk::Label, into: &gtk::Box, m: &Message, ctx: &Rc<Ctx>) {
     while let Some(c) = into.first_child() {
         into.remove(&c);
     }
     subject.set_label(&m.summary.subject);
 
     let vis = plan(m.thread.len());
-    let cards: Vec<gtk::Box> = m.thread.iter().zip(&vis).map(|(tm, v)| card::build(tm, *v)).collect();
+    let cards: Vec<gtk::Box> = m.thread.iter().zip(&vis).map(|(tm, v)| card::build(tm, *v, ctx)).collect();
     let hidden: Vec<gtk::Box> =
         cards.iter().zip(&vis).filter(|(_, v)| **v == Vis::Hidden).map(|(c, _)| c.clone()).collect();
 
@@ -71,8 +74,8 @@ fn earlier_row(hidden: Vec<gtk::Box>) -> gtk::Button {
 }
 
 /// A just-sent message: appended expanded, below the others.
-pub fn append_card(into: &gtk::Box, m: &ThreadMessage) {
-    into.append(&card::build(m, Vis::Expanded));
+pub fn append_card(into: &gtk::Box, m: &ThreadMessage, ctx: &Rc<Ctx>) {
+    into.append(&card::build(m, Vis::Expanded, ctx));
 }
 
 #[cfg(test)]
@@ -89,6 +92,7 @@ mod tests {
             date: String::new(),
             body: String::new(),
             is_me: true,
+            ..Default::default()
         }
     }
 

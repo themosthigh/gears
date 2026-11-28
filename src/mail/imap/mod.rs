@@ -16,6 +16,7 @@ mod errors;
 mod folders;
 mod listing;
 mod paging;
+mod parts;
 mod pool;
 mod raw;
 mod reading;
@@ -94,6 +95,15 @@ impl MailSource for ImapSource {
         let res = self.pool.with(acct, |c| {
             let (id, me) = (id.clone(), me.clone());
             async move { reading::message(c, &id, &me).await }.boxed()
+        });
+        Ok(res.await?)
+    }
+
+    async fn attachment(&self, acct: &Account, message_id: &str, attachment_id: &str) -> anyhow::Result<Vec<u8>> {
+        let (id, part) = (message_id.to_string(), attachment_id.to_string());
+        let res = self.pool.with(acct, |c| {
+            let (id, part) = (id.clone(), part.clone());
+            async move { reading::attachment(c, &id, &part).await }.boxed()
         });
         Ok(res.await?)
     }

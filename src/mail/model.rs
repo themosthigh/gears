@@ -38,14 +38,13 @@ pub struct Message {
     pub to: String,
     /// Plain text. Paragraphs are separated by blank lines and lines
     /// starting with `> ` form a quote block.
-    // TODO: real HTML bodies and inline images need a web view.
     pub body: String,
     /// The whole conversation, oldest first. The last entry is `body`.
     pub thread: Vec<ThreadMessage>,
 }
 
 /// One message inside a conversation.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ThreadMessage {
     pub id: String,
     pub from: String,
@@ -53,9 +52,44 @@ pub struct ThreadMessage {
     pub to: String,
     /// Display date, e.g. "Friday, May 22, 22:31".
     pub date: String,
+    /// Plain-text rendition; also the fallback and the snippet source.
     pub body: String,
+    /// The raw HTML part when the message has one. NOTE: unsanitized, the
+    /// reader must run it through `ui::reader::sanitize` before display.
+    // WARN: `default` keeps cache rows written before this field readable.
+    #[serde(default)]
+    pub html: Option<String>,
+    /// Metadata only; bytes are fetched on demand, see `MailSource::attachment`.
+    #[serde(default)]
+    pub attachments: Vec<Attachment>,
     /// Sent by the active account.
     pub is_me: bool,
+}
+
+/// A file part of a message. Inline parts (`inline`) are images the HTML
+/// body references through `cid:` and are not shown as chips.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Attachment {
+    /// Index of the part within the parsed message; stable for a given raw
+    /// message, which is all `MailSource::attachment` needs to find it again.
+    pub id: String,
+    pub filename: String,
+    pub mime: String,
+    pub size: u64,
+    /// Value of Content-ID without angle brackets, what `cid:` URLs name.
+    pub content_id: Option<String>,
+    pub inline: bool,
+}
+
+impl Attachment {
+    /// "12 B", "2 KB" or "3.0 MB", what the chip shows next to the name.
+    pub fn size_label(&self) -> String {
+        match self.size {
+            0..=1023 => format!("{} B", self.size),
+            1024..=1_048_575 => format!("{} KB", self.size / 1024),
+            _ => format!("{:.1} MB", self.size as f64 / 1_048_576.0),
+        }
+    }
 }
 
 /// A change applied to several messages at once.

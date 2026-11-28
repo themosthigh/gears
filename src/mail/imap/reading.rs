@@ -2,6 +2,7 @@
 //! Opening one message together with its Gmail conversation.
 
 use super::body;
+use super::parts;
 use super::pool::Ctx;
 use super::session::FetchItems;
 use super::summary::split_id;
@@ -40,4 +41,16 @@ pub async fn message(mut c: Ctx<'_>, id: &str, me: &str) -> Result<Message, Mail
     let (ordered, at) = threads::order(members, &opened_full);
     let thread = ordered.iter().map(|(m, origin)| body::thread_message(m, origin, me)).collect();
     Ok(body::assemble(&opened_full, id, thread, at, me))
+}
+
+/// Bytes of one part. Re-reads the whole message with `BODY.PEEK[]` (so the
+/// \Seen flag stays untouched) and decodes the part locally.
+// NOTE: a section fetch would move fewer bytes, but needs IMAP section paths
+// that the parsed part ids do not give; attachments are opened rarely.
+pub async fn attachment(c: Ctx<'_>, id: &str, part: &str) -> Result<Vec<u8>, MailError> {
+    let (mailbox, uid) = split_id(id).ok_or(MailError::NotFound)?;
+
+    c.session.examine(mailbox, false).await?;
+    let full = c.session.uid_fetch(&[uid], FetchItems::Full).await?.pop().ok_or(MailError::NotFound)?;
+    parts::part_bytes(&full.body, part).ok_or(MailError::NotFound)
 }
