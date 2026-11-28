@@ -10,7 +10,7 @@ use async_trait::async_trait;
 use super::sample_gen::{Generated, generate_sample_messages};
 use super::source::SMART_VIEWS;
 use super::{
-    BulkAction, Folder, MailSource, Message, MessageSummary, Page, PageRequest, ThreadMessage, calendar,
+    BulkAction, Folder, MailQuery, MailSource, Message, MessageSummary, Page, PageRequest, ThreadMessage, calendar,
 };
 use crate::auth::Account;
 
@@ -70,7 +70,15 @@ impl MailSource for SampleSource {
             .collect())
     }
 
-    async fn messages(&self, acct: &Account, folder: &str, page: PageRequest) -> anyhow::Result<Page<MessageSummary>> {
+    // NOTE: `_query` is ignored; the sample source leaves filtering to the UI
+    // (`server_side_filters` is false), which gives the same results.
+    async fn messages(
+        &self,
+        acct: &Account,
+        folder: &str,
+        page: PageRequest,
+        _query: MailQuery,
+    ) -> anyhow::Result<Page<MessageSummary>> {
         tokio::time::sleep(PAGE_DELAY).await;
 
         // The cursor is the number of matching messages already delivered.
@@ -138,13 +146,13 @@ mod tests {
     async fn accounts_differ_but_are_stable() {
         let (a, b) = (acct("you@gmail.com"), acct("work@acme.corp"));
 
-        let ma = SampleSource.messages(&a, "inbox", req(None)).await.unwrap();
-        let mb = SampleSource.messages(&b, "inbox", req(None)).await.unwrap();
+        let ma = SampleSource.messages(&a, "inbox", req(None), MailQuery::default()).await.unwrap();
+        let mb = SampleSource.messages(&b, "inbox", req(None), MailQuery::default()).await.unwrap();
         assert!(!ma.items.is_empty());
         assert_ne!(ma.items[0].subject, mb.items[0].subject);
-        assert_eq!(ma, SampleSource.messages(&a, "inbox", req(None)).await.unwrap());
+        assert_eq!(ma, SampleSource.messages(&a, "inbox", req(None), MailQuery::default()).await.unwrap());
 
-        let starred = SampleSource.messages(&a, "starred", req(None)).await.unwrap();
+        let starred = SampleSource.messages(&a, "starred", req(None), MailQuery::default()).await.unwrap();
         assert!(starred.items.iter().all(|m| m.starred));
         assert!(SampleSource.message(&a, "999999").await.is_err());
     }
@@ -155,7 +163,7 @@ mod tests {
         let (mut ids, mut cursor) = (Vec::new(), None);
 
         loop {
-            let page = SampleSource.messages(&a, "inbox", req(cursor)).await.unwrap();
+            let page = SampleSource.messages(&a, "inbox", req(cursor), MailQuery::default()).await.unwrap();
             assert!(page.items.len() <= 30);
             ids.extend(page.items.into_iter().map(|m| m.id));
             cursor = page.next;

@@ -1,36 +1,55 @@
 // DUMMY
 //! The seam between the UI and wherever mail comes from.
 
+use std::collections::HashMap;
+
 use async_trait::async_trait;
 
-use super::{BulkAction, Folder, Message, MessageSummary, Page, PageRequest, ThreadMessage};
+use super::{BulkAction, Folder, MailQuery, Message, MessageSummary, Page, PageRequest, ThreadMessage};
 use crate::auth::Account;
 
 /// View ids understood by every source, besides real folder ids.
 pub const SMART_VIEWS: [&str; 4] = ["all", "inbox", "today", "starred"];
 
-// TODO: an IMAP implementation (see `imap.rs`) plugs in here, using
-// `auth::access_token` for XOAUTH2. The UI only depends on this trait.
+/// The UI only depends on this trait; see `ImapSource` and `SampleSource`.
 #[async_trait]
 pub trait MailSource: Send + Sync {
     /// Smart views first (see [`SMART_VIEWS`]), then the account's folders.
+    /// Sources may leave `unread` at 0 and report it from [`Self::unread_counts`].
     async fn folders(&self, acct: &Account) -> anyhow::Result<Vec<Folder>>;
 
+    /// Unread count per folder id. Split from `folders` so a slow source can
+    /// show the sidebar first and fill the badges in later.
+    async fn unread_counts(&self, acct: &Account) -> anyhow::Result<HashMap<String, u32>> {
+        Ok(self.folders(acct).await?.into_iter().map(|f| (f.id, f.unread)).collect())
+    }
+
     /// One page, newest first. `folder` is a smart view id or a folder id.
-    // TODO: the IMAP source maps the cursor to a UID / sequence range.
+    /// `query` only matters when [`Self::server_side_filters`] is true.
     async fn messages(
         &self,
         acct: &Account,
         folder: &str,
         page: PageRequest,
+        query: MailQuery,
     ) -> anyhow::Result<Page<MessageSummary>>;
 
     /// Applies `action` to every message in `ids`.
     async fn apply(&self, acct: &Account, ids: &[String], action: &BulkAction) -> anyhow::Result<()>;
 
     /// Replies in the thread of `message_id`; returns the stored message.
-    // TODO: SMTP submission plus an IMAP APPEND to Sent.
     async fn send(&self, acct: &Account, message_id: &str, body: &str) -> anyhow::Result<ThreadMessage>;
 
     async fn message(&self, acct: &Account, id: &str) -> anyhow::Result<Message>;
+
+    /// True when `apply` and `send` can never succeed; the UI disables them.
+    fn read_only(&self) -> bool {
+        false
+    }
+
+    /// True when the source narrows listings itself (filter and search over
+    /// the whole mailbox); otherwise the UI filters the rows it has loaded.
+    fn server_side_filters(&self) -> bool {
+        false
+    }
 }

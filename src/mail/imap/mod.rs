@@ -1,0 +1,118 @@
+// DUMMY
+//! Read-only Gmail over IMAP (imap.gmail.com:993, XOAUTH2).
+//!
+//! NOTE: Gmail's own saved "filters" (rules) live in the Gmail API settings,
+//! not in IMAP, so they cannot be read here; the list filters and search of
+//! the UI are evaluated by the server with plain IMAP and `X-GM-RAW`.
+//!
+//! Layering: `transport` connects, `session` is the read-only wrapper (the
+//! only way to the server), `pool` keeps one session per account, `listing`
+//! and `reading` are the operations, the rest is pure and unit-tested.
+
+mod body;
+mod cache;
+mod dates;
+mod errors;
+mod folders;
+mod listing;
+mod paging;
+mod pool;
+mod raw;
+mod reading;
+mod search;
+mod session;
+mod snippet;
+mod summary;
+mod threads;
+mod transport;
+
+#[cfg(test)]
+mod fixtures;
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use futures::FutureExt;
+
+use super::{BulkAction, Folder, MailError, MailQuery, MailSource, Message, MessageSummary, Page, PageRequest, ThreadMessage};
+use crate::auth::Account;
+use cache::UidCache;
+use listing::PageArgs;
+use pool::Pool;
+
+#[derive(Default)]
+pub struct ImapSource {
+    pool: Pool,
+    // NOTE: shared, because the operations handed to the pool must own what they use.
+    cache: Arc<UidCache>,
+}
+
+impl ImapSource {
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+#[async_trait]
+impl MailSource for ImapSource {
+    async fn folders(&self, acct: &Account) -> anyhow::Result<Vec<Folder>> {
+        Ok(self.pool.with(acct, |c| listing::folders(c).boxed()).await?)
+    }
+
+    async fn unread_counts(&self, acct: &Account) -> anyhow::Result<HashMap<String, u32>> {
+        Ok(self.pool.with(acct, |c| listing::unread(c).boxed()).await?)
+    }
+
+    async fn messages(
+        &self,
+        acct: &Account,
+        folder: &str,
+        page: PageRequest,
+        query: MailQuery,
+    ) -> anyhow::Result<Page<MessageSummary>> {
+        let filter = format!("{:?}", query.filter);
+        let key = cache::key(&acct.email, folder, &filter, &query.text);
+        let (view, me, cache) = (folder.to_string(), acct.email.clone(), self.cache.clone());
+
+        let res = self.pool.with(acct, |c| {
+            let (view, me, cache, key) = (view.clone(), me.clone(), cache.clone(), key.clone());
+            let (page, query) = (page.clone(), query.clone());
+            async move {
+                let args = PageArgs { view: &view, page: &page, query: &query, me: &me, cache: &cache, cache_key: &key };
+                listing::page(c, &args).await
+            }
+            .boxed()
+        });
+        Ok(res.await?)
+    }
+
+    async fn message(&self, acct: &Account, id: &str) -> anyhow::Result<Message> {
+        let (id, me) = (id.to_string(), acct.email.clone());
+        let res = self.pool.with(acct, |c| {
+            let (id, me) = (id.clone(), me.clone());
+            async move { reading::message(c, &id, &me).await }.boxed()
+        });
+        Ok(res.await?)
+    }
+
+    async fn apply(&self, _: &Account, _: &[String], _: &BulkAction) -> anyhow::Result<()> {
+        Err(MailError::ReadOnly.into())
+    }
+
+    async fn send(&self, _: &Account, _: &str, _: &str) -> anyhow::Result<ThreadMessage> {
+        Err(MailError::ReadOnly.into())
+    }
+
+    fn read_only(&self) -> bool {
+        true
+    }
+
+    fn server_side_filters(&self) -> bool {
+        true
+    }
+}
+
+#[cfg(test)]
+#[path = "mod_tests.rs"]
+mod tests;

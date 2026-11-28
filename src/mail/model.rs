@@ -72,6 +72,23 @@ pub enum BulkAction {
     MoveTo(String),
 }
 
+/// The list switcher: which rows of a view to keep.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Filter {
+    #[default]
+    All,
+    Unread,
+    Starred,
+}
+
+/// What a source should narrow a listing to; composes with the view.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MailQuery {
+    pub filter: Filter,
+    /// Free text from the header search; empty means no search.
+    pub text: String,
+}
+
 /// Asks for one page of a listing.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PageRequest {
