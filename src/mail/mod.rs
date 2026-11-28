@@ -2,6 +2,9 @@
 //! Mail access: the data model, the `MailSource` seam and its implementations.
 
 mod calendar;
+mod compose;
+mod compose_build;
+mod compose_reply;
 mod error;
 mod ids;
 mod imap;
@@ -13,13 +16,18 @@ mod sample_gen;
 mod sample_live;
 mod sample_rich;
 mod sample_thread;
+mod smtp;
 mod source;
 mod sync;
 mod trusted_senders;
 
 #[cfg(test)]
+pub(crate) mod compose_samples_tests;
+#[cfg(test)]
 mod write_isolation_tests;
 
+pub use compose::{Outgoing, Sent, sent_message, new_message_id};
+pub use compose_reply::{ReplyKind, reply};
 pub use error::MailError;
 pub use imap::ImapSource;
 // NOTE: pure date formatting, shared so the cache never imports the IMAP layer.
@@ -27,6 +35,9 @@ pub(crate) use imap::list_parts;
 pub(crate) use ids::{message_id, split_id};
 pub use remote_image::{Image as RemoteImage, fetch as fetch_remote_image};
 pub use model::{Attachment, BulkAction, Filter, Folder, MailQuery, Message, MessageSummary, Page, PageRequest, ThreadMessage};
+#[cfg(test)]
+pub(crate) use smtp::fakes as smtp_fakes;
+pub use smtp::Mailer;
 pub use report::{ApplyReport, Moved, Validity};
 pub use sample::SampleSource;
 pub use source::{Caps, MailSource, SMART_VIEWS};

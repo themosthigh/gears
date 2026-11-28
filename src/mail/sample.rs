@@ -14,7 +14,7 @@ use super::sample_live;
 use super::sample_rich::sample_bytes;
 use super::source::SMART_VIEWS;
 use super::{
-    BulkAction, Folder, MailQuery, MailSource, Message, MessageSummary, Page, PageRequest, ThreadMessage, calendar,
+    BulkAction, Folder, MailQuery, Outgoing, MailSource, Message, MessageSummary, Page, PageRequest, ThreadMessage, calendar,
 };
 use crate::auth::Account;
 
@@ -154,6 +154,15 @@ impl MailSource for SampleSource {
             is_me: true,
             ..Default::default()
         })
+    }
+
+    async fn send_message(&self, acct: &Account, out: Outgoing) -> anyhow::Result<ThreadMessage> {
+        if out.body.trim().is_empty() {
+            anyhow::bail!("the message is empty");
+        }
+        // NOTE: nothing leaves the process; the sample mailbox only shows the sent card.
+        let _ = acct;
+        Ok(super::sent_message(&out, calendar::now_label()))
     }
 }
 

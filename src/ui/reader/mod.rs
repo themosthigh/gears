@@ -18,6 +18,7 @@ mod gui_probe_tests;
 mod gui_probe_width_tests;
 mod images_banner;
 mod page;
+mod send;
 mod sanitize;
 mod state;
 mod style;
@@ -177,9 +178,11 @@ impl Component for MessageView {
     fn init(source: Self::Init, root: Self::Root, sender: ComponentSender<Self>) -> ComponentParts<Self> {
         style::install();
         let s = sender.clone();
-        let reply = composer::ReplyBox::new(move |text| s.input(Msg::Send(text)));
-        // NOTE: the reader's actions (reply, move) wait for their own capabilities.
+        let reply = composer::ReplyBox::new(move |text, mode| s.input(Msg::Send(text, mode.kind())));
+        // NOTE: replies need `send`; the placeholder buttons (More, Labels)
+        // wait for forward and drafts, so they follow `drafts` instead.
         let read_only = !source.capabilities().send;
+        let placeholders = source.capabilities().drafts;
         let flags = source.capabilities().flags;
         reply.set_read_only(read_only);
         let model = MessageView {
@@ -189,7 +192,8 @@ impl Component for MessageView {
             state: State::Empty,
             thread: vec![],
             reply,
-            read_only,
+            placeholders,
+            draft: None,
             flags,
             pending_focus: false,
             shown: None,

@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use async_trait::async_trait;
 use futures::stream::BoxStream;
 
-use super::{ApplyReport, Validity, BulkAction, Folder, MailQuery, Message, MessageSummary, Page, PageRequest, ThreadMessage};
+use super::{Outgoing, ApplyReport, Validity, BulkAction, Folder, MailQuery, Message, MessageSummary, Page, PageRequest, ThreadMessage};
 use crate::auth::Account;
 
 /// View ids understood by every source, besides real folder ids.
@@ -71,7 +71,18 @@ pub trait MailSource: Send + Sync {
     }
 
     /// Replies in the thread of `message_id`; returns the stored message.
+    // NOTE: the reader uses `send_message` now; this stays for sources that
+    // can only answer with a body, and keeps its `ReadOnly` answers alive.
+    #[allow(dead_code)]
     async fn send(&self, acct: &Account, message_id: &str, body: &str) -> anyhow::Result<ThreadMessage>;
+
+    /// Sends a composed message and returns how it appears in the thread.
+    /// Additive next to [`Self::send`]; a source that cannot send keeps this
+    /// default. Sources must not write the message anywhere else on success
+    /// (Gmail files sent mail itself), and a failure leaves nothing behind.
+    async fn send_message(&self, _acct: &Account, _out: Outgoing) -> anyhow::Result<ThreadMessage> {
+        Err(super::MailError::Unsupported.into())
+    }
 
     async fn message(&self, acct: &Account, id: &str) -> anyhow::Result<Message>;
 

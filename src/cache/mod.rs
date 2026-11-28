@@ -49,6 +49,8 @@ mod write_moves;
 mod write_through;
 
 #[cfg(test)]
+mod send_tests;
+#[cfg(test)]
 mod write_through_tests;
 #[cfg(test)]
 mod write_moves_tests;

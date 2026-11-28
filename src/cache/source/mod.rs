@@ -3,7 +3,8 @@
 //! it in step with the server it wraps.
 //!
 //! WARN: no path from here reaches the server except through the wrapped
-//! source and the `MailboxSync` observer. `send` is delegated untouched.
+//! source and the `MailboxSync` observer. `send` is delegated untouched;
+//! `send_message` files the sent copy in the cache only after it succeeded.
 //! `apply` goes to the wrapped source first; only when the server accepted it
 //! does `write_through` patch the saved rows, so a refused change (a
 //! read-only source, an offline server) never touches the database.
@@ -12,6 +13,7 @@ mod list;
 pub(super) mod live;
 mod read;
 mod refresh;
+mod sent;
 mod sidebar;
 mod tail;
 
@@ -27,7 +29,7 @@ use super::write_through;
 use super::hub::CacheHub;
 use super::store::Store;
 use crate::auth::Account;
-use crate::mail::{ApplyReport, Validity, BulkAction, Caps, Folder, MailQuery, MailSource, MailboxSync, Message, MessageSummary, Page, PageRequest, ThreadMessage};
+use crate::mail::{ApplyReport, Validity, BulkAction, Caps, Folder, MailQuery, MailSource, MailboxSync, Message, Outgoing, MessageSummary, Page, PageRequest, ThreadMessage};
 
 pub struct CachedSource {
     inner: Arc<dyn MailSource>,
@@ -123,6 +125,15 @@ impl MailSource for CachedSource {
 
     async fn send(&self, acct: &Account, message_id: &str, body: &str) -> anyhow::Result<ThreadMessage> {
         self.inner.send(acct, message_id, body).await
+    }
+
+    async fn send_message(&self, acct: &Account, out: Outgoing) -> anyhow::Result<ThreadMessage> {
+        let thread_of = out.thread_of.clone();
+
+        // `?` first: a refused send never reaches the cache.
+        let sent = self.inner.send_message(acct, out).await?;
+        self.remember_sent(acct, thread_of.as_deref(), &sent).await;
+        Ok(sent)
     }
 
     async fn message(&self, acct: &Account, id: &str) -> anyhow::Result<Message> {

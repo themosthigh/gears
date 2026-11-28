@@ -62,6 +62,19 @@ pub struct ThreadMessage {
     /// Metadata only; bytes are fetched on demand, see `MailSource::attachment`.
     #[serde(default)]
     pub attachments: Vec<Attachment>,
+    /// The RFC 5322 Message-ID without angle brackets; what a reply cites in
+    /// `In-Reply-To`. Absent on rows saved before replies existed.
+    #[serde(default)]
+    pub rfc_id: Option<String>,
+    /// Ids of the `References` header, oldest first, without angle brackets.
+    #[serde(default)]
+    pub references: Vec<String>,
+    /// Cc addresses, comma separated like `to`.
+    #[serde(default)]
+    pub cc: String,
+    /// Reply-To address when the sender asked for answers elsewhere.
+    #[serde(default)]
+    pub reply_to: String,
     /// Sent by the active account.
     pub is_me: bool,
 }

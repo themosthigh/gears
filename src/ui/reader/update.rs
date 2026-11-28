@@ -26,6 +26,7 @@ impl MessageView {
                 // TODO: keep one draft per thread instead of dropping it.
                 self.reply.reset();
                 self.shown = None;
+                self.draft = None;
                 self.pending_focus = false;
                 self.load(sender);
             }
@@ -34,6 +35,7 @@ impl MessageView {
                 self.pending_focus = false;
                 self.thread.clear();
                 self.shown = None;
+                self.draft = None;
                 self.reply.reset();
                 self.state = State::Empty;
             }
@@ -50,7 +52,7 @@ impl MessageView {
                     self.pending_focus = self.current.is_some();
                 }
             }
-            Msg::Send(text) => self.send(text, sender),
+            Msg::Send(text, kind) => self.send(text, kind, sender),
             // NOTE: programmatic `set_active` from #[watch] re-enters here with
             // the value the model already has, so only real changes are sent.
             Msg::StarToggled(v) => {
@@ -121,6 +123,8 @@ impl MessageView {
                 }
                 match res {
                     Ok(m) => {
+                        // Delivered: the next reply is a new message with its own id.
+                        self.draft = None;
                         if thread::append(&mut self.thread, m.clone()) {
                             if let Some(ctx) = self.ctx() {
                                 thread::append_card(&widgets.thread_box, &m, &ctx);
