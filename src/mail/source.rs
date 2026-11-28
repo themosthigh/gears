@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 
 use async_trait::async_trait;
+use futures::stream::BoxStream;
 
 use super::{BulkAction, Folder, MailQuery, Message, MessageSummary, Page, PageRequest, ThreadMessage};
 use crate::auth::Account;
@@ -72,5 +73,13 @@ pub trait MailSource: Send + Sync {
     /// the whole mailbox); otherwise the UI filters the rows it has loaded.
     fn server_side_filters(&self) -> bool {
         false
+    }
+
+    /// Ticks whenever `folder` of `acct` may have new mail, for as long as the
+    /// stream is held. `None` when the source cannot tell (the UI then relies
+    /// on the refresh button). A tick only says "look again": the caller reads
+    /// the rows through [`Self::cached_messages`] or [`Self::messages`].
+    async fn watch(&self, _acct: &Account, _folder: &str) -> Option<BoxStream<'static, ()>> {
+        None
     }
 }

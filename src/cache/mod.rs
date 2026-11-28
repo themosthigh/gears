@@ -28,6 +28,7 @@ mod prefetch;
 mod repo_bodies;
 mod repo_folders;
 mod repo_members;
+mod repo_page;
 mod repo_rows;
 mod repo_search;
 mod repo_snippets;
@@ -51,6 +52,8 @@ mod guard_tests;
 #[cfg(test)]
 mod hub_tests;
 #[cfg(test)]
+mod repo_page_tests;
+#[cfg(test)]
 mod repo_tests;
 #[cfg(test)]
 mod sync_tests;
@@ -58,6 +61,8 @@ mod sync_tests;
 mod spike_tests;
 #[cfg(test)]
 mod source_tests;
+#[cfg(test)]
+mod live_tests;
 #[cfg(test)]
 mod store_tests;
 #[cfg(test)]

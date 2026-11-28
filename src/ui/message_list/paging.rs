@@ -78,6 +78,12 @@ impl Pager {
         self.epoch
     }
 
+    /// Live rows may be spliced in: this is still the list generation `epoch`
+    /// asked about, no page is in flight and no saved rows await the server.
+    pub fn live_ok(&self, epoch: u64) -> bool {
+        epoch == self.epoch && !self.loading && !self.provisional
+    }
+
     pub fn done(&self) -> bool {
         self.done
     }

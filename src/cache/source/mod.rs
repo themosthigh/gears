@@ -8,6 +8,7 @@
 //! and never touch the database.
 
 mod list;
+pub(super) mod live;
 mod read;
 mod refresh;
 mod sidebar;
@@ -18,6 +19,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use futures::stream::BoxStream;
 
 use super::backfill;
 use super::hub::CacheHub;
@@ -33,11 +35,13 @@ pub struct CachedSource {
     pace: Duration,
     /// How long a first page waits for the sync before using saved mail.
     sync_timeout: Duration,
+    /// The longest one live wait stays silent (see `live::LIVE_WAIT`).
+    live_wait: Duration,
 }
 
 impl CachedSource {
     pub fn new(inner: Arc<dyn MailSource>, sync: Arc<dyn MailboxSync>, hub: Arc<CacheHub>) -> Self {
-        Self { inner, sync, hub, pace: backfill::PACE, sync_timeout: super::sync::SYNC_TIMEOUT }
+        Self { inner, sync, hub, pace: backfill::PACE, sync_timeout: super::sync::SYNC_TIMEOUT, live_wait: live::LIVE_WAIT }
     }
 
     #[cfg(test)]
@@ -49,6 +53,12 @@ impl CachedSource {
     #[cfg(test)]
     pub fn with_sync_timeout(mut self, timeout: Duration) -> Self {
         self.sync_timeout = timeout;
+        self
+    }
+
+    #[cfg(test)]
+    pub fn with_live_wait(mut self, wait: Duration) -> Self {
+        self.live_wait = wait;
         self
     }
 
@@ -114,5 +124,12 @@ impl MailSource for CachedSource {
 
     fn server_side_filters(&self) -> bool {
         self.inner.server_side_filters()
+    }
+
+    async fn watch(&self, acct: &Account, folder: &str) -> Option<BoxStream<'static, ()>> {
+        match self.watch_through(acct, folder).await {
+            Some(ticks) => Some(ticks),
+            None => self.inner.watch(acct, folder).await,
+        }
     }
 }

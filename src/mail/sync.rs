@@ -5,6 +5,8 @@
 //!
 //! Every operation only observes: nothing here changes the mailbox.
 
+use std::time::Duration;
+
 use async_trait::async_trait;
 
 use crate::auth::Account;
@@ -58,6 +60,22 @@ pub struct Member {
     pub thrid: Option<u64>,
 }
 
+/// What ended a [`MailboxSync::wait_for_change`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Change {
+    /// Mail arrived.
+    New,
+    /// Mail left the mailbox.
+    Expunge,
+    /// Flags of existing mail changed.
+    Flags,
+    /// Nothing is known to have happened; look anyway.
+    Timeout,
+}
+
+/// How often a source without push notifications is asked to look again.
+pub const POLL_INTERVAL: Duration = Duration::from_secs(90);
+
 #[async_trait]
 pub trait MailboxSync: Send + Sync {
     /// Sidebar id and raw (modified UTF-7) mailbox name of every view that is
@@ -97,4 +115,14 @@ pub trait MailboxSync: Send + Sync {
     /// as the reader gets it from `MailSource::message`. Used to save bodies
     /// ahead of the user opening them.
     async fn fetch_message(&self, acct: &Account, id: &str) -> Result<Message, MailError>;
+
+    /// Returns when `mailbox` may have changed, or after at most `timeout`
+    /// ([`Change::Timeout`]). The default is polling: it waits one
+    /// [`POLL_INTERVAL`] (or `timeout` if shorter) and reports nothing known.
+    // NOTE: sources with push (IMAP IDLE) override this and block until the
+    // server speaks, so `timeout` is only the longest they may stay silent.
+    async fn wait_for_change(&self, _acct: &Account, _mailbox: &str, timeout: Duration) -> Result<Change, MailError> {
+        tokio::time::sleep(timeout.min(POLL_INTERVAL)).await;
+        Ok(Change::Timeout)
+    }
 }

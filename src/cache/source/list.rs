@@ -83,7 +83,7 @@ impl CachedSource {
         known.or_else(|| (base == "inbox").then(|| "INBOX".to_string()))
     }
 
-    async fn mailbox_for(&self, store: &Store, acct: &Account, base: &str) -> Option<String> {
+    pub(super) async fn mailbox_for(&self, store: &Store, acct: &Account, base: &str) -> Option<String> {
         if let Some(m) = self.saved_mailbox(store, base).await {
             return Some(m);
         }

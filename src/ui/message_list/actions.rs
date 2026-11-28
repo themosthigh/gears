@@ -122,6 +122,13 @@ pub struct Undo {
     flags: Vec<(String, bool, bool)>,
 }
 
+impl Undo {
+    /// `by` new rows went in at the top: the saved positions move down with the rows.
+    pub fn shift(&mut self, by: usize) {
+        self.removed.iter_mut().for_each(|(i, _)| *i += by);
+    }
+}
+
 /// Change in the view's unread count; compute before [`apply_local`].
 pub fn unread_delta(all: &[MessageSummary], ids: &[String], a: &BulkAction) -> i32 {
     let set: HashSet<&String> = ids.iter().collect();

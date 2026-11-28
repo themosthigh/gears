@@ -6,8 +6,10 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use futures::stream::BoxStream;
 
 use super::sample_gen::{Generated, generate_sample_messages};
+use super::sample_live;
 use super::source::SMART_VIEWS;
 use super::{
     BulkAction, Folder, MailQuery, MailSource, Message, MessageSummary, Page, PageRequest, ThreadMessage, calendar,
@@ -57,7 +59,7 @@ fn in_view(g: &Generated, view: &str) -> bool {
 impl MailSource for SampleSource {
     async fn folders(&self, acct: &Account) -> anyhow::Result<Vec<Folder>> {
         debug_assert!(VIEWS.iter().zip(SMART_VIEWS).all(|(v, id)| v.0 == id));
-        let all = mailbox(acct);
+        let (live, all) = (sample_live::overlay(acct), mailbox(acct));
 
         Ok(VIEWS
             .iter()
@@ -65,7 +67,7 @@ impl MailSource for SampleSource {
                 id: id.into(),
                 name: name.into(),
                 icon,
-                unread: all.iter().filter(|g| in_view(g, id) && g.message.summary.unread).count() as u32,
+                unread: live.iter().map(|g| &**g).chain(all.iter()).filter(|g| in_view(g, id) && g.message.summary.unread).count() as u32,
             })
             .collect())
     }
@@ -86,8 +88,9 @@ impl MailSource for SampleSource {
             Some(c) => c.parse().map_err(|_| anyhow::anyhow!("bad cursor: {c}"))?,
             None => 0,
         };
-        let all = mailbox(acct);
-        let mut matching = all.iter().filter(|g| in_view(g, folder)).skip(start);
+        // NOTE: mail delivered by the dev ticks goes in front of the stored mail.
+        let (live, all) = (sample_live::overlay(acct), mailbox(acct));
+        let mut matching = live.iter().map(|g| &**g).chain(all.iter()).filter(|g| in_view(g, folder)).skip(start);
 
         let items: Vec<MessageSummary> = matching.by_ref().take(page.limit).map(|g| g.message.summary.clone()).collect();
         let next = matching.next().map(|_| (start + items.len()).to_string());
@@ -95,12 +98,18 @@ impl MailSource for SampleSource {
     }
 
     async fn message(&self, acct: &Account, id: &str) -> anyhow::Result<Message> {
-        mailbox(acct)
-            .iter()
+        let (live, all) = (sample_live::overlay(acct), mailbox(acct));
+        live.iter()
+            .map(|g| &**g)
+            .chain(all.iter())
             .map(|g| &g.message)
             .find(|m| m.summary.id == id)
             .cloned()
             .ok_or_else(|| anyhow::anyhow!("no such message: {id}"))
+    }
+
+    async fn watch(&self, acct: &Account, _folder: &str) -> Option<BoxStream<'static, ()>> {
+        Some(sample_live::ticks(acct.clone(), sample_live::LIVE_PERIOD))
     }
 
     async fn apply(&self, _acct: &Account, _ids: &[String], _action: &BulkAction) -> anyhow::Result<()> {

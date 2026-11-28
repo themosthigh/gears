@@ -72,6 +72,8 @@ pub struct MessageList {
     pub(super) switcher: Controller<FilterSwitcher>,
     pub(super) toolbar: SelectionToolbar,
     pub(super) footer: Footer,
+    /// Stops the watcher of the open view (see `live.rs`).
+    pub(super) live: Option<tokio_util::sync::CancellationToken>,
 }
 
 #[derive(Debug)]
@@ -123,6 +125,8 @@ pub enum Out {
     Toast { text: String, undo: Option<u64> },
     /// Unread count of `view` changed, for the sidebar.
     UnreadDelta { view: String, delta: i32 },
+    /// Live mail was added to the list; the sidebar badges are out of date.
+    NewMail,
 }
 
 #[derive(Debug)]
@@ -136,4 +140,8 @@ pub enum Cmd {
     Applied(u64, anyhow::Result<()>),
     /// Result of the best-effort server side undo.
     Reverted(anyhow::Result<()>),
+    /// The source says mail may have arrived in the open view.
+    Live,
+    /// The first page read after a [`Cmd::Live`], for the list of that generation.
+    LivePage(u64, Option<Page<MessageSummary>>),
 }

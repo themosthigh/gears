@@ -26,6 +26,8 @@ mod summary;
 mod sync_ops;
 mod threads;
 mod transport;
+mod watch;
+mod watch_state;
 
 #[cfg(test)]
 mod fixtures;
@@ -48,6 +50,8 @@ pub struct ImapSource {
     pool: Pool,
     // NOTE: shared, because the operations handed to the pool must own what they use.
     cache: Arc<UidCache>,
+    /// IDLE connections of the live watchers; separate from the pool.
+    idlers: watch::Idlers,
 }
 
 impl ImapSource {

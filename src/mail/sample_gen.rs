@@ -24,6 +24,7 @@ pub const FOLDER_SIZES: [(&str, usize); 6] =
     [("inbox", 320), ("sent", 120), ("drafts", 8), ("archive", 260), ("spam", 60), ("trash", 40)];
 
 /// A generated message and the folder it lives in.
+#[derive(Clone)]
 pub struct Generated {
     pub folder: &'static str,
     pub message: Message,
@@ -35,13 +36,13 @@ pub(super) fn seed(acct: &Account) -> u64 {
 }
 
 /// One sentence without the trailing period, for subjects.
-fn generate_sample_subject(rng: &mut StdRng) -> String {
+pub(super) fn generate_sample_subject(rng: &mut StdRng) -> String {
     let s: String = Sentence(2..5).fake_with_rng(rng);
     s.trim_end_matches('.').to_string()
 }
 
 /// A person: display name and address (half of them work at `acme.corp`).
-fn generate_sample_person(rng: &mut StdRng) -> (String, String) {
+pub(super) fn generate_sample_person(rng: &mut StdRng) -> (String, String) {
     let first: String = FirstName().fake_with_rng(rng);
     let last: String = LastName().fake_with_rng(rng);
 

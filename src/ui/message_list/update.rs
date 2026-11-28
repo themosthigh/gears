@@ -29,6 +29,7 @@ impl MessageList {
                 self.selected = None;
                 w.search.set_text("");
                 self.restart(sender, false);
+                self.start_live(sender);
 
                 // Needed by "Move to".
                 let source = self.source.clone();
@@ -153,6 +154,8 @@ impl MessageList {
                     self.roll_back(op, &e, sender);
                 }
             }
+            Cmd::Live => self.on_live(sender),
+            Cmd::LivePage(epoch, page) => drop(self.on_live_page(epoch, page, sender)),
             Cmd::Reverted(res) => {
                 if let Err(e) = res {
                     let _ = sender.output(Out::Toast { text: format!("Couldn't undo: {e}"), undo: None });

@@ -17,8 +17,11 @@ use super::transport::{self, RawSession};
 use crate::auth::Account;
 use crate::mail::MailError;
 
+mod idle;
 mod items;
 mod probe;
+
+pub use idle::{IdleError, Idler, REIDLE_AFTER};
 
 /// RFC 6154 special-use of a mailbox.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

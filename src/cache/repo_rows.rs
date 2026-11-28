@@ -64,26 +64,6 @@ impl Store {
         Ok(())
     }
 
-    /// Rows matching `q`, newest first.
-    pub async fn page(&self, mailbox: &str, q: &PageQuery) -> anyhow::Result<Vec<MessageRow>> {
-        let f = MessageRow::fields();
-        let mut cond = f.mailbox().eq(mailbox).and(f.uid().ge(q.floor));
-        if let Some(b) = q.before {
-            cond = cond.and(f.uid().lt(b));
-        }
-        if let Some(u) = q.unread {
-            cond = cond.and(f.unread().eq(u));
-        }
-        if let Some(s) = q.starred {
-            cond = cond.and(f.starred().eq(s));
-        }
-        if let Some(t) = q.since {
-            cond = cond.and(f.internal_ts().ge(t));
-        }
-        let rows = MessageRow::filter(cond).order_by(f.uid().desc()).limit(q.limit).exec(&mut self.db()).await?;
-        Ok(rows)
-    }
-
     /// (uid, unread, starred) of the rows at or above `floor`.
     pub async fn flags_from(&self, mailbox: &str, floor: u32) -> anyhow::Result<Vec<(u32, bool, bool)>> {
         let rows = toasty::sql::query("SELECT uid, unread, starred FROM messages WHERE mailbox = ?1 AND uid >= ?2")

@@ -1,6 +1,7 @@
 // DUMMY
 //! Sidebar: smart views, collapsible Folders, bottom account switcher.
 
+mod counts;
 mod row;
 mod state;
 
@@ -118,6 +119,7 @@ impl Component for Sidebar {
                 }
             }
             Msg::AdjustUnread { view, delta } => state::adjust_unread(&mut self.folders, &view, delta),
+            Msg::RefreshCounts => self.refresh_counts(&sender),
             Msg::AddAccount => {
                 let _ = sender.output(Out::AddAccount);
             }
@@ -162,10 +164,7 @@ impl Component for Sidebar {
                     }
                     self.folders = f;
                     // The list shows first; the badges follow.
-                    if let Some(a) = self.active.clone() {
-                        let source = self.source.clone();
-                        sender.oneshot_command(async move { Cmd::Counts(a.email.clone(), source.unread_counts(&a).await) });
-                    }
+                    self.refresh_counts(&sender);
                 }
                 Err(e) => self.error = Some(e.to_string()),
             },

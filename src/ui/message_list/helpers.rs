@@ -47,6 +47,7 @@ impl MessageList {
             switcher,
             toolbar: SelectionToolbar::new(sender),
             footer: Footer::new(sender),
+            live: None,
         }
     }
 

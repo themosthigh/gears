@@ -68,6 +68,9 @@ pub struct FakeRemote {
     inner: Mutex<Inner>,
     /// Added to `examine`, so concurrent syncs overlap.
     pub delay: Duration,
+    /// Signalled by every change, for `wait_for_change` (permit semantics, so a
+    /// change made before anyone waits is not lost).
+    pub(super) notify: tokio::sync::Notify,
 }
 
 pub fn account() -> Account {
@@ -80,12 +83,12 @@ impl FakeRemote {
         for name in [INBOX, ALL] {
             inner.boxes.insert(name.into(), FakeBox { validity: 1, next: 1, rows: BTreeMap::new() });
         }
-        Arc::new(Self { inner: Mutex::new(inner), delay: Duration::ZERO })
+        Arc::new(Self { inner: Mutex::new(inner), delay: Duration::ZERO, notify: Default::default() })
     }
 
     pub fn with_delay(delay: Duration) -> Arc<Self> {
         let f = Self::new();
-        Arc::new(Self { inner: Mutex::new(std::mem::take(&mut *f.inner.lock().unwrap())), delay })
+        Arc::new(Self { inner: Mutex::new(std::mem::take(&mut *f.inner.lock().unwrap())), delay, notify: Default::default() })
     }
 
     pub(super) fn with<T>(&self, f: impl FnOnce(&mut Inner) -> T) -> T {
@@ -111,7 +114,7 @@ impl FakeRemote {
 
     /// Delivers `n` unread messages; returns their UIDs.
     pub fn add(&self, mailbox: &str, n: usize) -> Vec<u32> {
-        self.with(|i| {
+        let added = self.with(|i| {
             let b = i.boxes.entry(mailbox.into()).or_insert_with(|| FakeBox { validity: 1, next: 1, ..Default::default() });
             (0..n)
                 .map(|_| {
@@ -121,11 +124,14 @@ impl FakeRemote {
                     uid
                 })
                 .collect()
-        })
+        });
+        self.notify.notify_one();
+        added
     }
 
     pub fn expunge(&self, mailbox: &str, uids: &[u32]) {
         self.with(|i| uids.iter().for_each(|u| drop(i.boxes.get_mut(mailbox).and_then(|b| b.rows.remove(u)))));
+        self.notify.notify_one();
     }
 
     pub fn set_flags(&self, mailbox: &str, uid: u32, unread: bool, starred: bool) {
@@ -134,6 +140,7 @@ impl FakeRemote {
                 (r.unread, r.starred) = (unread, starred);
             }
         });
+        self.notify.notify_one();
     }
 
     /// The server renumbers: a new UIDVALIDITY and `keep` fresh messages from UID 1.

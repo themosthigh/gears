@@ -40,6 +40,9 @@ pub enum Msg {
     ManageAccounts,
     /// A bulk action or the reader changed the unread count of `view`.
     AdjustUnread { view: String, delta: i32 },
+    /// Live mail arrived: read the unread counts again (authoritative, so the
+    /// smart views stay right where a local delta would not).
+    RefreshCounts,
 }
 
 #[derive(Debug)]

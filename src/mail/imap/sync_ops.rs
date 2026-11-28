@@ -5,6 +5,8 @@
 //! (another request may have changed the open one in between) and then only
 //! searches and fetches with BODY.PEEK, through the fixed templates of `session`.
 
+use std::time::Duration;
+
 use async_trait::async_trait;
 use futures::FutureExt;
 
@@ -12,7 +14,7 @@ use super::pool::Ctx;
 use super::session::FetchItems;
 use super::{ImapSource, reading, summary};
 use crate::auth::Account;
-use crate::mail::{FlagSets, MailError, MailboxSync, Member, Message, RemoteBox, RemoteRow};
+use crate::mail::{Change, FlagSets, MailError, MailboxSync, Member, Message, RemoteBox, RemoteRow};
 
 async fn mailboxes(mut c: Ctx<'_>) -> Result<Vec<(String, String)>, MailError> {
     let map = c.folder_map().await?;
@@ -158,5 +160,9 @@ impl MailboxSync for ImapSource {
             async move { reading::message(c, &id, &me).await }.boxed()
         })
         .await
+    }
+
+    async fn wait_for_change(&self, acct: &Account, mailbox: &str, timeout: Duration) -> Result<Change, MailError> {
+        self.wait_for_change_impl(acct, mailbox, timeout).await
     }
 }

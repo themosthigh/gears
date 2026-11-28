@@ -1,11 +1,13 @@
 // DUMMY
 //! The fake server as a `MailboxSync` (the quirks of IMAP included).
 
+use std::time::Duration;
+
 use async_trait::async_trait;
 
 use super::fake_remote::{ALL, FakeRemote, INBOX};
 use crate::auth::Account;
-use crate::mail::{FlagSets, MailError, MailboxSync, Member, Message, RemoteBox, RemoteRow};
+use crate::mail::{Change, FlagSets, MailError, MailboxSync, Member, Message, RemoteBox, RemoteRow};
 
 #[async_trait]
 impl MailboxSync for FakeRemote {
@@ -135,5 +137,13 @@ impl MailboxSync for FakeRemote {
         })?;
         let row = self.row(mailbox, uid).ok_or(MailError::NotFound)?;
         Ok(super::fake_source::message_of(mailbox, &row))
+    }
+
+    async fn wait_for_change(&self, _: &Account, _: &str, timeout: Duration) -> Result<Change, MailError> {
+        self.reach("wait_for_change").await?;
+        match tokio::time::timeout(timeout, self.notify.notified()).await {
+            Ok(()) => Ok(Change::New),
+            Err(_) => Ok(Change::Timeout),
+        }
     }
 }
