@@ -1,3 +1,4 @@
+// DUMMY
 //! The yup-oauth2 authenticator and the browser hand-off.
 
 use std::future::Future;
@@ -55,9 +56,10 @@ fn credentials_path() -> PathBuf {
     }
 }
 
-/// Builds an authenticator whose tokens go through [`SecureStorage`].
+/// Builds an authenticator whose tokens go through the given storage.
 /// Pass `None` for a silent authenticator that can only refresh.
 pub async fn build(
+    storage: SecureStorage,
     events: Option<UnboundedSender<AuthEvent>>,
 ) -> Result<DefaultAuthenticator, AuthError> {
     let path = credentials_path();
@@ -68,7 +70,7 @@ pub async fn build(
     // NOTE: yup-oauth2 11 does not implement PKCE for the installed flow; the
     // client secret from a Desktop-type credential is not truly confidential.
     InstalledFlowAuthenticator::builder(secret, InstalledFlowReturnMethod::HTTPRedirect)
-        .with_storage(Box::new(SecureStorage::new()))
+        .with_storage(Box::new(storage))
         .flow_delegate(Box::new(BrowserDelegate { events }))
         .build()
         .await
