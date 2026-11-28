@@ -24,6 +24,8 @@ pub struct MessageView {
     pub(super) state: State,
     pub(super) thread: Vec<ThreadMessage>,
     pub(super) reply: ReplyBox,
+    /// The source can never write: flags, labels and sending are disabled.
+    pub(super) read_only: bool,
     /// Reply was asked for before the message finished loading.
     pub(super) pending_focus: bool,
 }
@@ -72,6 +74,16 @@ impl MessageView {
 
         let source = self.source.clone();
         sender.oneshot_command(async move { Cmd::Sent(cur.id.clone(), source.send(&acct, &cur.id, &text).await) });
+    }
+
+    /// Tooltip of a write action: why it is off, or what it does.
+    pub(super) fn tip(&self, normal: &'static str) -> &'static str {
+        if self.read_only { crate::ui::components::menu_item::READ_ONLY_TIP } else { normal }
+    }
+
+    /// Whether a write action of the open message can be used.
+    pub(super) fn can_write(&self) -> bool {
+        self.current.is_some() && !self.read_only
     }
 
     pub(super) fn error(&self) -> &str {

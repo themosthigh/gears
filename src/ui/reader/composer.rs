@@ -14,14 +14,16 @@ use super::composer_parts::{self as parts, Parts, MAX_HEIGHT};
 
 const MAX_HEIGHT_EXPANDED: i32 = 320;
 
-struct Inner {
-    w: Parts,
-    busy: Cell<bool>,
-    mode: Cell<Mode>,
-    layout: Cell<Layout>,
-    expanded: Cell<bool>,
-    recipient: RefCell<String>,
-    on_send: Box<dyn Fn(String)>,
+pub(super) struct Inner {
+    pub(super) w: Parts,
+    pub(super) busy: Cell<bool>,
+    /// Sending can never work; the Send button stays off.
+    pub(super) read_only: Cell<bool>,
+    pub(super) mode: Cell<Mode>,
+    pub(super) layout: Cell<Layout>,
+    pub(super) expanded: Cell<bool>,
+    pub(super) recipient: RefCell<String>,
+    pub(super) on_send: Box<dyn Fn(String)>,
 }
 pub struct ReplyBox(Rc<Inner>);
 
@@ -41,7 +43,7 @@ impl Inner {
         (r.y() / r.height().max(1)) as usize + 1
     }
 
-    fn send_now(&self) {
+    pub(super) fn send_now(&self) {
         let text = self.text();
         if sendable(&text) && !self.busy.get() {
             (self.on_send)(text);
@@ -49,10 +51,10 @@ impl Inner {
     }
 
     /// Send button, placeholder and layout follow the text.
-    fn refresh(&self) {
+    pub(super) fn refresh(&self) {
         let text = self.text();
         self.w.send.set_visible(sendable(&text));
-        self.w.send.set_sensitive(!self.busy.get());
+        self.w.send.set_sensitive(!self.busy.get() && !self.read_only.get());
         self.w.hint.set_visible(text.is_empty());
         self.w.hint.set_label(&placeholder(self.mode.get(), &self.recipient.borrow()));
 
@@ -89,7 +91,7 @@ impl Inner {
         }
     }
 
-    fn set_expanded(&self, on: bool) {
+    pub(super) fn set_expanded(&self, on: bool) {
         self.expanded.set(on);
         self.w.scroll.set_max_content_height(if on { MAX_HEIGHT_EXPANDED } else { MAX_HEIGHT });
         self.w.scroll.set_min_content_height(if on { MAX_HEIGHT_EXPANDED - 80 } else { 24 });
@@ -108,6 +110,7 @@ impl ReplyBox {
         let inner = Rc::new(Inner {
             w,
             busy: Cell::default(),
+            read_only: Cell::default(),
             mode: Cell::new(Mode::Reply),
             layout: Cell::new(Layout::Single),
             expanded: Cell::default(),
@@ -115,55 +118,21 @@ impl ReplyBox {
             on_send: Box::new(on_send),
         });
         inner.set_expanded(false);
-        Self::wire(&inner, &menu, &pop);
+        super::composer_wire::wire(&inner, &menu, &pop);
         inner.refresh();
         ReplyBox(inner)
     }
 
-    fn wire(inner: &Rc<Inner>, menu: &gtk::Box, pop: &gtk::Popover) {
-        for m in [Mode::Reply, Mode::ReplyAll] {
-            let b = gtk::Button::with_label(m.label());
-            b.add_css_class("flat");
-            let (i, pop) = (inner.clone(), pop.clone());
-            b.connect_clicked(move |_| {
-                i.mode.set(m);
-                i.w.mode_btn.set_label(m.label());
-                pop.popdown();
-                i.refresh();
-            });
-            menu.append(&b);
-        }
-
-        let i = inner.clone();
-        inner.w.send.connect_clicked(move |_| i.send_now());
-        let i = inner.clone();
-        inner.w.expand.connect_clicked(move |_| i.set_expanded(!i.expanded.get()));
-
-        // Capture phase: the text view would otherwise insert the newline first.
-        // Enter sends and Shift+Enter breaks the line, as in chat apps.
-        let keys = gtk::EventControllerKey::new();
-        keys.set_propagation_phase(gtk::PropagationPhase::Capture);
-        let i = inner.clone();
-        keys.connect_key_pressed(move |_, key, _, state| {
-            let enter = matches!(key, gtk::gdk::Key::Return | gtk::gdk::Key::KP_Enter);
-            if enter && !state.contains(gtk::gdk::ModifierType::SHIFT_MASK) {
-                i.send_now();
-                gtk::glib::Propagation::Stop
-            } else {
-                gtk::glib::Propagation::Proceed
-            }
-        });
-        inner.w.view.add_controller(keys);
-
-        let i = inner.clone();
-        inner.w.view.buffer().connect_changed(move |_| i.refresh());
-        // Wrapping only shows up once the view has been laid out.
-        let i = inner.clone();
-        inner.w.scroll.vadjustment().connect_changed(move |_| i.refresh());
-    }
-
     pub fn widget(&self) -> &gtk::Box {
         &self.0.w.root
+    }
+
+    /// Disables the Send button with an explanation. Enter still tries to
+    /// send, so the source's own "read-only" answer reaches the user.
+    pub fn set_read_only(&self, on: bool) {
+        self.0.read_only.set(on);
+        self.0.w.send.set_tooltip_text(Some(if on { super::super::components::menu_item::READ_ONLY_TIP } else { "Send" }));
+        self.0.refresh();
     }
 
     pub fn set_visible(&self, v: bool) { self.0.w.root.set_visible(v); }
@@ -191,6 +160,6 @@ impl ReplyBox {
     pub fn set_busy(&self, busy: bool) {
         self.0.busy.set(busy);
         self.0.w.view.set_sensitive(!busy);
-        self.0.w.send.set_sensitive(!busy);
+        self.0.w.send.set_sensitive(!busy && !self.0.read_only.get());
     }
 }

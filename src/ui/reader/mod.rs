@@ -6,6 +6,7 @@ mod card;
 mod composer;
 mod composer_layout;
 mod composer_parts;
+mod composer_wire;
 mod state;
 mod thread;
 mod update;
@@ -37,18 +38,20 @@ impl Component for MessageView {
 
                 pack_start = &gtk::ToggleButton {
                     set_icon_name: "starred-symbolic",
-                    set_tooltip_text: Some("Star"),
                     #[watch]
-                    set_sensitive: model.current.is_some(),
+                    set_tooltip_text: Some(model.tip("Star")),
+                    #[watch]
+                    set_sensitive: model.can_write(),
                     #[watch]
                     set_active: model.current.as_ref().is_some_and(|c| c.starred),
                     connect_toggled[sender] => move |b| sender.input(Msg::StarToggled(b.is_active())),
                 },
                 pack_start = &gtk::ToggleButton {
                     set_icon_name: "mail-unread-symbolic",
-                    set_tooltip_text: Some("Mark as unread"),
                     #[watch]
-                    set_sensitive: model.current.is_some(),
+                    set_tooltip_text: Some(model.tip("Mark as unread")),
+                    #[watch]
+                    set_sensitive: model.can_write(),
                     #[watch]
                     set_active: model.current.as_ref().is_some_and(|c| c.unread),
                     connect_toggled[sender] => move |b| sender.input(Msg::UnreadToggled(b.is_active())),
@@ -59,7 +62,9 @@ impl Component for MessageView {
                 pack_end = &gtk::MenuButton {
                     set_icon_name: "view-more-symbolic",
                     #[watch]
-                    set_sensitive: model.current.is_some(),
+                    set_tooltip_text: Some(model.tip("More")),
+                    #[watch]
+                    set_sensitive: model.can_write(),
                     #[wrap(Some)]
                     set_popover = &gtk::Popover {
                         #[wrap(Some)]
@@ -74,9 +79,10 @@ impl Component for MessageView {
                 },
                 pack_end = &gtk::Button {
                     set_icon_name: "tag-symbolic",
-                    set_tooltip_text: Some("Labels"),
                     #[watch]
-                    set_sensitive: model.current.is_some(),
+                    set_tooltip_text: Some(model.tip("Labels")),
+                    #[watch]
+                    set_sensitive: model.can_write(),
                 },
                 pack_end = &gtk::Button {
                     set_icon_name: "mail-reply-sender-symbolic",
@@ -147,6 +153,8 @@ impl Component for MessageView {
     fn init(source: Self::Init, root: Self::Root, sender: ComponentSender<Self>) -> ComponentParts<Self> {
         let s = sender.clone();
         let reply = composer::ReplyBox::new(move |text| s.input(Msg::Send(text)));
+        let read_only = source.read_only();
+        reply.set_read_only(read_only);
         let model = MessageView {
             source,
             account: None,
@@ -154,6 +162,7 @@ impl Component for MessageView {
             state: State::Empty,
             thread: vec![],
             reply,
+            read_only,
             pending_focus: false,
         };
         let widgets = view_output!();

@@ -5,6 +5,7 @@ use relm4::gtk;
 use relm4::gtk::prelude::*;
 use relm4::prelude::*;
 
+use crate::mail::MailError;
 use super::state::{Cmd, MessageView, Msg, Out, State};
 use super::{thread, MessageViewWidgets};
 
@@ -106,7 +107,9 @@ impl MessageView {
                     // The draft stays so nothing typed is lost.
                     Err(e) => {
                         self.reply.set_busy(false);
-                        let _ = sender.output(Out::Toast(format!("Couldn't send: {e}")));
+                        // A read-only source explains itself; it is not a failure to report.
+                        let text = if MailError::is_read_only(&e) { e.to_string() } else { format!("Couldn't send: {e}") };
+                        let _ = sender.output(Out::Toast(text));
                     }
                 }
             }
