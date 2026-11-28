@@ -19,12 +19,17 @@ use crate::ui::message_list::{self, MessageList};
 use crate::ui::reader::{self, MessageView};
 use crate::ui::sidebar::{self, Sidebar};
 
-/// Width of the sidebar and of the message list, in sp (not px: libadwaita
-/// scales sp with the text-scaling factor, so they are equal only at 100%).
-/// Both split views get the same min, max and fraction, so the two panes
-/// match and never exceed 400. The reader takes whatever is left.
-const PANE_WIDTH: f64 = 300.0;
-const PANE_FRACTION: f64 = 0.3;
+/// Pane widths in sp (not px: libadwaita scales sp with the text-scaling
+/// factor). The thread list is the largest pane and never narrower than
+/// `LIST_MIN` (about the width of most phones), but never wider than the reader.
+const SIDEBAR_WIDTH: f64 = 260.0;
+const SIDEBAR_FRACTION: f64 = 0.22;
+const LIST_MIN: f64 = 400.0;
+const LIST_MAX: f64 = 560.0;
+// NOTE: at most half of the inner view, so the list is never larger than the
+// reader. With LIST_MIN that holds from 2 * LIST_MIN up, hence the inner
+// collapse below 800sp.
+const LIST_FRACTION: f64 = 0.5;
 
 pub struct Mailbox {
     pub(super) active: Option<Account>,
@@ -71,17 +76,17 @@ impl Component for Mailbox {
               #[wrap(Some)]
               #[name = "outer"]
               set_child = &adw::OverlaySplitView {
-                set_min_sidebar_width: PANE_WIDTH,
-                set_max_sidebar_width: PANE_WIDTH,
-                set_sidebar_width_fraction: PANE_FRACTION,
+                set_min_sidebar_width: SIDEBAR_WIDTH,
+                set_max_sidebar_width: SIDEBAR_WIDTH,
+                set_sidebar_width_fraction: SIDEBAR_FRACTION,
                 set_sidebar: Some(model.sidebar.widget()),
 
                 #[wrap(Some)]
                 #[name = "inner"]
                 set_content = &adw::NavigationSplitView {
-                    set_min_sidebar_width: PANE_WIDTH,
-                    set_max_sidebar_width: PANE_WIDTH,
-                    set_sidebar_width_fraction: PANE_FRACTION,
+                    set_min_sidebar_width: LIST_MIN,
+                    set_max_sidebar_width: LIST_MAX,
+                    set_sidebar_width_fraction: LIST_FRACTION,
                     #[wrap(Some)]
                     set_sidebar = &adw::NavigationPage {
                         set_title: "Messages",
@@ -108,8 +113,8 @@ impl Component for Mailbox {
 
         // Narrow windows: the sidebar becomes an overlay, then the list and
         // reader collapse into a stack with a back button.
-        breakpoints::add_collapse_breakpoint(&root, "860sp", &widgets.outer, None);
-        breakpoints::add_collapse_breakpoint(&root, "600sp", &widgets.outer, Some(&widgets.inner));
+        breakpoints::add_collapse_breakpoint(&root, "1280sp", &widgets.outer, None);
+        breakpoints::add_collapse_breakpoint(&root, "800sp", &widgets.outer, Some(&widgets.inner));
 
         ComponentParts { model, widgets }
     }
@@ -144,6 +149,7 @@ impl Component for Mailbox {
                 widgets.inner.set_show_content(false);
                 let _ = sender.output(Out::Switched(a));
             }
+            Msg::Sidebar(sidebar::Out::Refresh) => self.list.emit(message_list::Msg::Refresh),
             Msg::Sidebar(sidebar::Out::AddAccount) => drop(sender.output(Out::AddAccount)),
             Msg::Sidebar(sidebar::Out::RemoveAccount(a)) => {
                 let (s, acct) = (sender.clone(), a.clone());

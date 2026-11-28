@@ -38,6 +38,8 @@ pub enum Msg {
     AccountActivated(String),
     AddAccount,
     ManageAccounts,
+    /// The refresh button: forwarded to the mailbox, which owns the list.
+    Refresh,
     /// A bulk action or the reader changed the unread count of `view`.
     AdjustUnread { view: String, delta: i32 },
     /// Live mail arrived: read the unread counts again (authoritative, so the
@@ -51,6 +53,7 @@ pub enum Out {
     AccountSwitched(Account),
     AddAccount,
     RemoveAccount(Account),
+    Refresh,
 }
 
 #[derive(Debug)]

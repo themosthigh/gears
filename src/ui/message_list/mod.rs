@@ -60,33 +60,13 @@ impl Component for MessageList {
                         set_tooltip_text: Some("Toggle sidebar"),
                         connect_clicked => Msg::ToggleSidebar,
                     },
-                    pack_start = &gtk::Button {
-                        set_icon_name: icons::chrome::REFRESH,
-                        set_tooltip_text: Some("Refresh"),
-                        connect_clicked => Msg::Refresh,
-                    },
 
-                    // The search entry takes the slot where a title would be.
+                    // The search entry lives on its own row below this header.
                     #[wrap(Some)]
-                    set_title_widget = &gtk::Stack {
+                    set_title_widget = &gtk::Label {
+                        add_css_class: "title",
                         #[watch]
-                        set_visible_child_name: if model.search_open { "search" } else { "title" },
-
-                        add_named[Some("title")] = &gtk::Label {
-                            add_css_class: "title",
-                            #[watch]
-                            set_label: &model.view_name,
-                        },
-                        #[name = "search"]
-                        add_named[Some("search")] = &gtk::SearchEntry {
-                            set_hexpand: true,
-                            #[watch]
-                            set_placeholder_text: Some(&format!("Search {}", model.view_name)),
-                            connect_search_changed[sender] => move |e| {
-                                sender.input(Msg::SearchChanged(e.text().to_string()));
-                            },
-                            connect_stop_search => Msg::SearchToggled(false),
-                        },
+                        set_label: &model.view_name,
                     },
 
                     pack_end = &gtk::ToggleButton {
@@ -98,6 +78,24 @@ impl Component for MessageList {
                     },
                 },
                 add_named[Some("select")] = model.toolbar.widget(),
+            },
+
+            // Row 2: the search input, revealed by the header's search toggle.
+            add_top_bar = &gtk::SearchBar {
+                #[watch]
+                set_search_mode: model.search_open,
+
+                #[wrap(Some)]
+                #[name = "search"]
+                set_child = &gtk::SearchEntry {
+                    set_hexpand: true,
+                    #[watch]
+                    set_placeholder_text: Some(&format!("Search {}", model.view_name)),
+                    connect_search_changed[sender] => move |e| {
+                        sender.input(Msg::SearchChanged(e.text().to_string()));
+                    },
+                    connect_stop_search => Msg::SearchToggled(false),
+                },
             },
 
             #[wrap(Some)]
