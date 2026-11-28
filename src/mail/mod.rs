@@ -3,7 +3,7 @@
 
 mod calendar;
 mod compose;
-mod compose_build;
+pub(crate) mod compose_build;
 mod compose_reply;
 mod error;
 mod ids;
@@ -26,8 +26,8 @@ pub(crate) mod compose_samples_tests;
 #[cfg(test)]
 mod write_isolation_tests;
 
-pub use compose::{Outgoing, Sent, sent_message, new_message_id};
-pub use compose_reply::{ReplyKind, reply};
+pub use compose::{Outgoing, Sent, new_message_id, reply_subject, sent_message};
+pub use compose_reply::{ReplyKind, recipients, reply};
 pub use error::MailError;
 pub use imap::ImapSource;
 // NOTE: pure date formatting, shared so the cache never imports the IMAP layer.

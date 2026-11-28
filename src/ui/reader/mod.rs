@@ -8,6 +8,9 @@ mod body_view;
 mod card;
 mod card_header;
 mod composer;
+mod composer_attach;
+mod composer_editor;
+mod composer_flush;
 mod composer_layout;
 mod composer_parts;
 mod composer_wire;
@@ -178,7 +181,9 @@ impl Component for MessageView {
     fn init(source: Self::Init, root: Self::Root, sender: ComponentSender<Self>) -> ComponentParts<Self> {
         style::install();
         let s = sender.clone();
-        let reply = composer::ReplyBox::new(move |text, mode| s.input(Msg::Send(text, mode.kind())));
+        let reply = composer::ReplyBox::new(move |text, mode, line| s.input(Msg::Send(text, mode.kind(), line)));
+        let s = sender.clone();
+        reply.set_popout(move |html, mode, line| s.input(Msg::PopOut(html, mode.kind(), line)));
         // NOTE: replies need `send`; the placeholder buttons (More, Labels)
         // wait for forward and drafts, so they follow `drafts` instead.
         let read_only = !source.capabilities().send;

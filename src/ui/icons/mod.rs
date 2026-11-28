@@ -48,6 +48,29 @@ pub mod compose {
     pub const SEND: &str = "go-up-symbolic";
     pub const EXPAND: &str = "view-fullscreen-symbolic";
     pub const COLLAPSE: &str = "view-restore-symbolic";
+
+    // Format bar. NOTE: Adwaita ships no quote glyph; QUOTE borrows the
+    // closest one until artwork is bundled.
+    pub const UNDO: &str = "edit-undo-symbolic";
+    pub const REDO: &str = "edit-redo-symbolic";
+    pub const BOLD: &str = "format-text-bold-symbolic";
+    pub const ITALIC: &str = "format-text-italic-symbolic";
+    pub const UNDERLINE: &str = "format-text-underline-symbolic";
+    pub const STRIKE: &str = "format-text-strikethrough-symbolic";
+    pub const ALIGN_LEFT: &str = "format-justify-left-symbolic";
+    pub const ALIGN_CENTER: &str = "format-justify-center-symbolic";
+    pub const ALIGN_RIGHT: &str = "format-justify-right-symbolic";
+    pub const NUMBERED: &str = "view-list-ordered-symbolic";
+    pub const BULLETED: &str = "view-list-bullet-symbolic";
+    pub const INDENT: &str = "format-indent-more-symbolic";
+    pub const OUTDENT: &str = "format-indent-less-symbolic";
+    pub const QUOTE: &str = "insert-text-symbolic";
+    pub const CLEAR_FORMAT: &str = "edit-clear-all-symbolic";
+    pub const LINK: &str = "insert-link-symbolic";
+    pub const COLOUR: &str = "color-select-symbolic";
+    pub const ATTACH: &str = "mail-attachment-symbolic";
+    pub const POPOUT: &str = "window-new-symbolic";
+    pub const DISCARD: &str = super::folder::TRASH;
 }
 
 /// Window chrome, headers and generic controls.
@@ -113,6 +136,25 @@ pub const ALL: &[&str] = &[
     compose::SEND,
     compose::EXPAND,
     compose::COLLAPSE,
+    compose::UNDO,
+    compose::REDO,
+    compose::BOLD,
+    compose::ITALIC,
+    compose::UNDERLINE,
+    compose::STRIKE,
+    compose::ALIGN_LEFT,
+    compose::ALIGN_CENTER,
+    compose::ALIGN_RIGHT,
+    compose::NUMBERED,
+    compose::BULLETED,
+    compose::INDENT,
+    compose::OUTDENT,
+    compose::QUOTE,
+    compose::CLEAR_FORMAT,
+    compose::LINK,
+    compose::COLOUR,
+    compose::ATTACH,
+    compose::POPOUT,
     chrome::MENU,
     chrome::MORE,
     chrome::SIDEBAR,

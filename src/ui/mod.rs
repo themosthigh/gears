@@ -2,6 +2,7 @@
 //! Root component: owns the sign-in phase and the account list.
 
 mod components;
+mod compose;
 mod dialogs;
 mod flow;
 mod header;
@@ -97,7 +98,8 @@ impl Component for App {
 
         let mb = model.mailbox.sender().clone();
         let input = sender.input_sender().clone();
-        header::install(&root, move || mb.emit(mailbox::Msg::FocusSearch), move || input.emit(Msg::OpenSettings));
+        let main = root.clone();
+        header::install(&root, move || mb.emit(mailbox::Msg::FocusSearch), move || input.emit(Msg::OpenSettings), move || compose::open(&main));
 
         // Silent attempt; never opens a browser.
         sender.oneshot_command(async move {

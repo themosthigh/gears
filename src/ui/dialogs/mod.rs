@@ -6,6 +6,7 @@ mod avatar_settings;
 mod reading_settings;
 pub mod clear_cache;
 pub mod delete_forever;
+pub mod discard_draft;
 pub mod manage_accounts;
 pub mod remove_account;
 pub mod settings;

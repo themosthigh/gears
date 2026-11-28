@@ -12,8 +12,12 @@ pub struct Outgoing {
     /// Never written into the headers, only into the envelope.
     pub bcc: Vec<String>,
     pub subject: String,
-    /// Plain text. TODO(M4): an HTML alternative and attachments.
+    /// Plain text; always present, and the only part when `html` is `None`.
     pub body: String,
+    /// Sanitized HTML alternative (`compose::html_out::sanitize_outgoing`).
+    // NOTE: when set, the message goes out as multipart/alternative with
+    // `body` as the text part. TODO(M4.5): attachments.
+    pub html: Option<String>,
     /// Message-ID (no angle brackets) of the message being answered.
     pub in_reply_to: Option<String>,
     /// Ids (no angle brackets) of the whole conversation so far, oldest first.

@@ -54,6 +54,22 @@ pub fn reply_block(q: &Quoted) -> String {
     format!("<div>{}</div><blockquote>{}</blockquote>", escape(&attribution(q)), lines(&q.text))
 }
 
+/// The reply editor's starting content: an empty line to type in, then the
+/// original as one trailing `<blockquote>` that holds its own attribution.
+/// The original's own HTML goes in when given, else its plain text.
+// WARN: `original_html` is a received message's markup. It is only safe once
+// the whole result passes `html_out::sanitize_outgoing`, which the editor does
+// for everything it is given.
+// NOTE: one top-level blockquote (not attribution beside it) so the editor
+// can fold exactly this element and nothing the person typed.
+pub fn reply_draft(q: &Quoted, original_html: Option<&str>) -> String {
+    let body = match original_html.map(str::trim).filter(|h| !h.is_empty()) {
+        Some(h) => h.to_string(),
+        None => lines(&q.text),
+    };
+    format!("<p><br></p><blockquote><div>{}</div>{body}</blockquote>", escape(&attribution(q)))
+}
+
 /// Forward header (who, when, subject, to) followed by the original.
 pub fn forward_block(q: &Quoted) -> String {
     format!(

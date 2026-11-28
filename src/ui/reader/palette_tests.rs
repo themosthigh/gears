@@ -1,5 +1,7 @@
 use super::web::{self, QUOTE_BORDER};
 use super::*;
+use crate::ui::compose::editor_page;
+use crate::ui::compose::format_style::{FIELD_LINE_ALPHA, STRIP_ALPHA};
 
 /// WCAG AA: text 4.5:1, components (icons, focus rings, borders that carry meaning) 3:1.
 const TEXT: f64 = 4.5;
@@ -31,6 +33,11 @@ fn pairs(t: &Theme) -> Vec<(String, f64, f64)> {
     add("native chip text, hover/open", t.fg, chip_hover, TEXT);
     add("focus outline on card", t.accent, page, UI);
     add("focus outline on hover", t.accent, hover, UI);
+    // The composer: icons and drop-down text sit on the format strip, the recipient line is an input.
+    let strip = over(scaled(t.fg, STRIP_ALPHA), page);
+    add("format strip icons", t.fg, strip, UI);
+    add("format strip drop-down text", t.fg, strip, TEXT);
+    add("recipient line underline", scaled(t.fg, FIELD_LINE_ALPHA), page, UI);
     add("plain-text quote block", t.fg, over(scaled(t.fg, 0.06), page), TEXT);
     out
 }
@@ -44,6 +51,14 @@ fn web_pairs() -> Vec<(String, f64, f64)> {
         // Designed mail in dark mode is shown on white paper with the light colours.
         ("dark, designed mail", web::LIGHT, hex("#ffffff")),
     ];
+
+    // The reply editor's own page, on its canvas: text, placeholder, link, quote rule.
+    for (name, c) in [("light", editor_page::LIGHT), ("dark", editor_page::DARK)] {
+        let canvas = hex(c[0]);
+        for (what, fg, floor) in [("text", c[1], TEXT), ("placeholder", c[2], TEXT), ("link", c[3], TEXT), ("quote rule", c[4], UI)] {
+            out.push((format!("editor {name} {what}"), contrast(hex(fg), canvas), floor));
+        }
+    }
 
     for (name, s, canvas) in cases {
         let mut add = |what: &str, fg: &str, bg: Rgba, floor: f64| out.push((format!("web {name} {what}"), contrast(hex(fg), bg), floor));

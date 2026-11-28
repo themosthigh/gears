@@ -1,19 +1,33 @@
 // DUMMY
-//! ReplyBox: a rounded chat input pinned under the thread; one row, or text
-//! over a controls row once it grows. The text view is never reparented, so
-//! focus and the cursor survive the switch.
+//! ReplyBox: Gmail's inline reply, pinned under the thread. It rests as one
+//! line and turns into the card (recipients, rich editor, format bar, actions)
+//! when the person starts writing; the web view only exists from then on.
 
-use crate::ui::icons;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use relm4::gtk;
 use relm4::gtk::prelude::*;
+use relm4::prelude::*;
 
-use super::composer_layout::{next_layout, placeholder, sendable, Layout, Mode};
-use super::composer_parts::{self as parts, Parts, MAX_HEIGHT};
+use super::composer_layout::{Mode, ReplyCtx, SendState, placeholder};
+use super::composer_parts::{self as parts, Parts};
+use crate::compose::attachments::AttachmentSet;
+use crate::compose::line::{self, LineError};
+use crate::ui::components::avatar;
+use crate::ui::compose::editor::Editor;
+use crate::ui::compose::format_bar::FormatBar;
 
-const MAX_HEIGHT_EXPANDED: i32 = 320;
+
+/// What a flush of the editor was asked for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Then {
+    Send,
+    PopOut,
+}
+
+/// Draft, mode and the recipient line as typed.
+pub type Handoff = Box<dyn Fn(String, Mode, String)>;
 
 pub(super) struct Inner {
     pub(super) w: Parts,
@@ -21,90 +35,56 @@ pub(super) struct Inner {
     /// Sending can never work; the Send button stays off.
     pub(super) read_only: Cell<bool>,
     pub(super) mode: Cell<Mode>,
-    pub(super) layout: Cell<Layout>,
     pub(super) expanded: Cell<bool>,
     pub(super) recipient: RefCell<String>,
-    pub(super) on_send: Box<dyn Fn(String, Mode)>,
+    pub(super) ctx: RefCell<ReplyCtx>,
+    /// Last sanitized HTML the editor reported (kept on a failed send).
+    pub(super) html: RefCell<String>,
+    pub(super) has_text: Cell<bool>,
+    pub(super) attached: RefCell<AttachmentSet>,
+    pub(super) editor: RefCell<Option<Controller<Editor>>>,
+    pub(super) bar: RefCell<Option<FormatBar>>,
+    /// Characters typed on the resting line before the editor could take them.
+    pub(super) pending: RefCell<String>,
+    /// Set while a flush is in flight, so a double click cannot send twice.
+    pub(super) flushing: Cell<Option<Then>>,
+    pub(super) flush_id: Cell<u32>,
+    /// Silences "expand on focus" while the box itself moves focus.
+    pub(super) quiet: Cell<bool>,
+    pub(super) on_send: Handoff,
+    pub(super) on_popout: RefCell<Option<Handoff>>,
 }
-pub struct ReplyBox(Rc<Inner>);
-
-fn text_of(buf: &gtk::TextBuffer) -> String {
-    buf.text(&buf.start_iter(), &buf.end_iter(), false).to_string()
-}
+pub struct ReplyBox(pub(super) Rc<Inner>);
 
 impl Inner {
-    fn text(&self) -> String {
-        text_of(&self.w.view.buffer())
+    /// The recipients as typed, or why they cannot be used.
+    pub(super) fn recipients(&self) -> Result<(Vec<String>, Vec<String>), LineError> {
+        line::parse(&self.w.addr.text(), self.ctx.borrow().cc(self.mode.get()))
     }
 
-    /// Visual lines, wrapped ones included.
-    fn lines(&self) -> usize {
-        let end = self.w.view.buffer().end_iter();
-        let r = self.w.view.iter_location(&end);
-        (r.y() / r.height().max(1)) as usize + 1
+    pub(super) fn state(&self) -> SendState {
+        let ok = self.recipients().is_ok();
+        SendState::of(self.read_only.get(), self.busy.get(), self.has_text.get(), ok, self.attached.borrow().items.len())
     }
 
-    pub(super) fn send_now(&self) {
-        let text = self.text();
-        if sendable(&text) && !self.busy.get() {
-            (self.on_send)(text, self.mode.get());
-        }
-    }
-
-    /// Send button, placeholder and layout follow the text.
+    /// Send button, recipient line and placeholder follow the draft.
     pub(super) fn refresh(&self) {
-        let text = self.text();
-        self.w.send.set_visible(sendable(&text));
-        self.w.send.set_sensitive(!self.busy.get() && !self.read_only.get());
-        self.w.hint.set_visible(text.is_empty());
+        let st = self.state();
+        self.w.send.set_sensitive(st.can_send());
+        self.w.send.set_tooltip_text(Some(st.tip()));
         self.w.hint.set_label(&placeholder(self.mode.get(), &self.recipient.borrow()));
 
-        let next = next_layout(self.layout.get(), self.lines(), text.chars().count());
-        self.place(next);
-    }
-
-    /// Moves the controls between the single row and the controls row.
-    fn place(&self, layout: Layout) {
-        if self.layout.replace(layout) == layout {
-            return;
-        }
-        let multi = layout == Layout::Multi;
-
-        if multi {
-            for w in [self.w.mode_btn.upcast_ref::<gtk::Widget>(), self.w.send.upcast_ref()] {
-                self.w.trail.remove(w);
-                self.w.bottom_end.append(w);
-            }
-        } else {
-            for w in [self.w.mode_btn.upcast_ref::<gtk::Widget>(), self.w.send.upcast_ref()] {
-                self.w.bottom_end.remove(w);
-                self.w.trail.append(w);
-            }
-            self.set_expanded(false);
-        }
-        self.w.bottom.set_visible(multi);
-        self.w.expand.set_visible(multi);
-        self.w.trail.set_valign(if multi { gtk::Align::Start } else { gtk::Align::End });
-        if multi {
-            self.w.root.add_css_class("multi");
-        } else {
-            self.w.root.remove_css_class("multi");
-        }
-    }
-
-    pub(super) fn set_expanded(&self, on: bool) {
-        self.expanded.set(on);
-        self.w.scroll.set_max_content_height(if on { MAX_HEIGHT_EXPANDED } else { MAX_HEIGHT });
-        self.w.scroll.set_min_content_height(if on { MAX_HEIGHT_EXPANDED - 80 } else { 24 });
-        let icon = if on { icons::compose::COLLAPSE } else { icons::compose::EXPAND };
-        self.w.expand.set_icon_name(icon);
+        let bad = matches!(self.recipients(), Err(LineError::Invalid(_)));
+        if bad { self.w.addr.add_css_class("error") } else { self.w.addr.remove_css_class("error") }
+        self.w.mode_btn.set_tooltip_text(Some(self.mode.get().label()));
     }
 }
 
 impl ReplyBox {
-    /// `on_send` gets the draft and the Reply / Reply all choice when Send or
-    /// Enter is used (Shift+Enter breaks the line).
-    pub fn new(on_send: impl Fn(String, Mode) + 'static) -> Self {
+    /// `on_send` gets the sanitized HTML of the draft, the Reply / Reply all
+    /// choice and the recipient line when Send or Ctrl+Enter is used.
+    pub fn new(on_send: impl Fn(String, Mode, String) + 'static) -> Self {
+        crate::ui::compose::format_style::install();
         let w = parts::build();
         let (menu, pop) = (w.menu.clone(), w.pop.clone());
         let inner = Rc::new(Inner {
@@ -112,54 +92,83 @@ impl ReplyBox {
             busy: Cell::default(),
             read_only: Cell::default(),
             mode: Cell::new(Mode::Reply),
-            layout: Cell::new(Layout::Single),
             expanded: Cell::default(),
             recipient: RefCell::default(),
+            ctx: RefCell::default(),
+            html: RefCell::default(),
+            has_text: Cell::default(),
+            attached: RefCell::default(),
+            editor: RefCell::default(),
+            bar: RefCell::default(),
+            pending: RefCell::default(),
+            flushing: Cell::default(),
+            flush_id: Cell::default(),
+            quiet: Cell::default(),
             on_send: Box::new(on_send),
+            on_popout: RefCell::default(),
         });
-        inner.set_expanded(false);
         super::composer_wire::wire(&inner, &menu, &pop);
         inner.refresh();
         ReplyBox(inner)
+    }
+
+    /// `f` gets the draft's HTML, mode and recipient line when "open in a window" is used.
+    pub fn set_popout(&self, f: impl Fn(String, Mode, String) + 'static) {
+        *self.0.on_popout.borrow_mut() = Some(Box::new(f));
     }
 
     pub fn widget(&self) -> &gtk::Box {
         &self.0.w.root
     }
 
-    /// Disables the Send button with an explanation. Enter still tries to
-    /// send, so the source's own "read-only" answer reaches the user.
+    /// Facts about the open message: who it goes to and what it quotes.
+    pub fn set_context(&self, ctx: ReplyCtx) {
+        let i = &self.0;
+        avatar::retarget(&i.w.avatar, &ctx.me);
+        *i.ctx.borrow_mut() = ctx;
+        if !i.expanded.get() {
+            i.w.addr.set_text(&i.ctx.borrow().line(i.mode.get()));
+        }
+        i.refresh();
+    }
+
+    /// Disables Send with an explanation. Ctrl+Enter still tries to send,
+    /// so the source's own "read-only" answer reaches the user.
     pub fn set_read_only(&self, on: bool) {
         self.0.read_only.set(on);
-        self.0.w.send.set_tooltip_text(Some(if on { super::super::components::menu_item::READ_ONLY_TIP } else { "Send" }));
         self.0.refresh();
     }
 
-    pub fn set_visible(&self, v: bool) { self.0.w.root.set_visible(v); }
+    pub fn set_visible(&self, v: bool) {
+        self.0.w.root.set_visible(v);
+    }
 
     pub fn set_recipient(&self, name: &str) {
         *self.0.recipient.borrow_mut() = name.to_string();
         self.0.refresh();
     }
 
+    /// Opens the editor and puts the cursor in it.
     pub fn focus(&self) {
-        self.0.w.view.grab_focus();
+        self.0.expand();
     }
 
-    /// Empties the draft after a send or when another message opens.
+    /// Empties the draft after a send or when another message opens, and
+    /// goes back to the resting line.
     pub fn reset(&self) {
-        let i = &self.0;
-        i.w.view.buffer().set_text("");
-        i.mode.set(Mode::Reply);
-        i.w.mode_btn.set_label(Mode::Reply.label());
+        self.0.clear();
         self.set_busy(false);
-        i.refresh();
     }
 
     /// Locks the input while a send is in flight; the text stays.
     pub fn set_busy(&self, busy: bool) {
         self.0.busy.set(busy);
-        self.0.w.view.set_sensitive(!busy);
-        self.0.w.send.set_sensitive(!busy && !self.0.read_only.get());
+        self.0.w.editor_box.set_sensitive(!busy);
+        self.0.w.addr.set_sensitive(!busy);
+        self.0.refresh();
     }
 }
+
+#[cfg(test)]
+#[path = "gui_probe_reply_tests.rs"]
+mod gui_probe_reply;

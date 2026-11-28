@@ -29,6 +29,8 @@ fn simple_commands_map_to_webkit_names() {
         assert_eq!(cmd.exec(), (name, None));
     }
     assert_eq!(Command::Quote.exec(), ("formatBlock", Some("blockquote".into())));
+    // NOTE: observed in WebKit: formatBlock "p" turns a quoted block back into a paragraph.
+    assert_eq!(Command::Unquote.exec(), ("formatBlock", Some("p".into())));
 }
 
 #[test]
@@ -67,5 +69,19 @@ fn hostile_arguments_never_reach_the_editor() {
     for cmd in bad {
         assert!(!cmd.is_valid(), "{cmd:?}");
         assert_eq!(cmd.exec(), ("", None), "{cmd:?}");
+    }
+}
+
+#[test]
+fn a_new_link_escapes_its_text_and_checks_its_address() {
+    let ok = Command::InsertLink { text: "a <b> & \"c\"".into(), url: "https://example.com/x".into() };
+    assert_eq!(ok.exec(), ("insertHTML", Some("<a href=\"https://example.com/x\">a &lt;b&gt; &amp; &quot;c&quot;</a>".into())));
+
+    for bad in [
+        Command::InsertLink { text: "x".into(), url: "javascript:alert(1)".into() },
+        Command::InsertLink { text: "  ".into(), url: "https://example.com".into() },
+        Command::InsertLink { text: "x".into(), url: "https://x.com/\"><script>".into() },
+    ] {
+        assert_eq!(bad.exec(), ("", None), "{bad:?}");
     }
 }
