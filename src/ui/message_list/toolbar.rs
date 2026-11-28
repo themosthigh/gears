@@ -1,0 +1,181 @@
+// DUMMY
+//! SelectionToolbar: the list header while rows are ticked.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use relm4::adw;
+use relm4::adw::prelude::*;
+use relm4::gtk;
+use relm4::prelude::*;
+
+use super::actions::{self, Act, Available};
+use super::selection::{SelectKind, Tri};
+use super::state::{MessageList, Msg};
+use crate::mail::Folder;
+use crate::ui::components::menu_item::{item, relabel};
+
+pub struct SelectionToolbar {
+    root: adw::HeaderBar,
+    check: gtk::CheckButton,
+    /// Set while the checkbox is changed from code, so it does not click itself.
+    quiet: Rc<Cell<bool>>,
+    count: gtk::Label,
+    archive: gtk::Button,
+    spam: gtk::Button,
+    delete: gtk::Button,
+    read: gtk::Button,
+    unread: gtk::Button,
+    star: gtk::Button,
+    move_list: gtk::Box,
+    /// Folder ids the move list was built for.
+    move_key: RefCell<Vec<String>>,
+    sender: ComponentSender<MessageList>,
+}
+
+fn icon_button(icon: &str, tip: &str, sender: &ComponentSender<MessageList>, act: Act) -> gtk::Button {
+    let b = gtk::Button::from_icon_name(icon);
+    b.set_tooltip_text(Some(tip));
+    let s = sender.clone();
+    b.connect_clicked(move |_| s.input(Msg::Act(act.clone())));
+    b
+}
+
+fn popover_box(into: &gtk::MenuButton) -> gtk::Box {
+    let inner = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    let pop = gtk::Popover::new();
+    pop.set_child(Some(&inner));
+    into.set_popover(Some(&pop));
+    inner
+}
+
+impl SelectionToolbar {
+    pub fn new(sender: &ComponentSender<MessageList>) -> Self {
+        let root = adw::HeaderBar::new();
+
+        let clear = gtk::Button::from_icon_name("window-close-symbolic");
+        clear.set_tooltip_text(Some("Clear selection (Esc)"));
+        let s = sender.clone();
+        clear.connect_clicked(move |_| s.input(Msg::ClearSelection));
+        root.pack_start(&clear);
+
+        // Select-all checkbox with the Gmail dropdown next to it.
+        let quiet = Rc::new(Cell::new(false));
+        let check = gtk::CheckButton::new();
+        let (s, q) = (sender.clone(), quiet.clone());
+        check.connect_toggled(move |_| {
+            if !q.get() {
+                s.input(Msg::ToggleAll);
+            }
+        });
+        let kinds = gtk::MenuButton::new();
+        kinds.add_css_class("flat");
+        let list = popover_box(&kinds);
+        for (kind, label) in SelectKind::ALL {
+            let b = gtk::Button::with_label(label);
+            b.add_css_class("flat");
+            let (s, k) = (sender.clone(), kinds.clone());
+            b.connect_clicked(move |_| {
+                k.popdown();
+                s.input(Msg::SelectKind(kind));
+            });
+            list.append(&b);
+        }
+        let pick = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        pick.append(&check);
+        pick.append(&kinds);
+        root.pack_start(&pick);
+
+        let count = gtk::Label::new(None);
+        count.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        root.set_title_widget(Some(&count));
+
+        // Right to left: More, Move to, Delete, Spam, Archive appear reversed.
+        // NOTE: read/unread and star live in More; the list pane is narrow and
+        // eight icons do not fit next to the count.
+        let more = gtk::MenuButton::new();
+        more.set_icon_name("view-more-symbolic");
+        more.set_tooltip_text(Some("More"));
+        let menu = popover_box(&more);
+        let read = item("mail-read-symbolic", "Mark as read", None);
+        let unread = item("mail-unread-symbolic", "Mark as unread", None);
+        let star = item("starred-symbolic", "Add star", None);
+        for (b, act) in [(&read, Act::Read), (&unread, Act::Unread), (&star, Act::Star)] {
+            let (s, m) = (sender.clone(), more.clone());
+            let act = act.clone();
+            b.connect_clicked(move |_| {
+                m.popdown();
+                s.input(Msg::Act(act.clone()));
+            });
+            menu.append(b);
+        }
+        root.pack_end(&more);
+
+        let mv = gtk::MenuButton::new();
+        mv.set_icon_name("send-to-symbolic");
+        mv.set_tooltip_text(Some("Move to"));
+        let move_list = popover_box(&mv);
+        root.pack_end(&mv);
+
+        let delete = icon_button("user-trash-symbolic", "Delete", sender, Act::Delete);
+        let spam = icon_button("dialog-warning-symbolic", "Report spam", sender, Act::Spam);
+        let archive = icon_button("folder-download-symbolic", "Archive", sender, Act::Archive);
+        for b in [&delete, &spam, &archive] {
+            root.pack_end(b);
+        }
+
+        SelectionToolbar {
+            root, check, quiet, count, archive, spam, delete, read, unread, star, move_list,
+            move_key: RefCell::default(),
+            sender: sender.clone(),
+        }
+    }
+
+    pub fn widget(&self) -> &adw::HeaderBar {
+        &self.root
+    }
+
+    /// Shows only the actions that apply (see [`actions::available`]).
+    pub fn update(&self, n: usize, tri: Tri, av: &Available, folders: &[Folder], view: &str) {
+        self.count.set_label(&format!("{n} selected"));
+
+        self.quiet.set(true);
+        self.check.set_active(tri == Tri::All);
+        self.check.set_inconsistent(tri == Tri::Some);
+        self.quiet.set(false);
+
+        self.archive.set_visible(av.archive);
+        self.spam.set_visible(av.spam || av.not_spam);
+        self.spam.set_tooltip_text(Some(if av.not_spam { "Not spam" } else { "Report spam" }));
+        self.delete.set_tooltip_text(Some(if av.delete_forever { "Delete forever" } else { "Delete" }));
+
+        self.read.set_visible(av.mark_read);
+        self.unread.set_visible(av.mark_unread);
+        relabel(&self.star, "starred-symbolic", if av.add_star { "Add star" } else { "Remove star" });
+
+        self.fill_moves(&actions::move_targets(folders, view));
+    }
+
+    fn fill_moves(&self, targets: &[(String, String)]) {
+        let key: Vec<String> = targets.iter().map(|t| t.0.clone()).collect();
+        if *self.move_key.borrow() == key {
+            return;
+        }
+        while let Some(c) = self.move_list.first_child() {
+            self.move_list.remove(&c);
+        }
+        for (id, name) in targets {
+            let b = gtk::Button::with_label(name);
+            b.add_css_class("flat");
+            let (s, id) = (self.sender.clone(), id.clone());
+            b.connect_clicked(move |b| {
+                if let Some(p) = b.ancestor(gtk::Popover::static_type()).and_downcast::<gtk::Popover>() {
+                    p.popdown();
+                }
+                s.input(Msg::Act(Act::Move(id.clone())));
+            });
+            self.move_list.append(&b);
+        }
+        *self.move_key.borrow_mut() = key;
+    }
+}
