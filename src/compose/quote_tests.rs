@@ -61,3 +61,26 @@ fn sender_without_name_or_email() {
     assert_eq!(attribution(&Quoted { from_email: "a@b.co".into(), date: "d".into(), ..Default::default() }), "On d, a@b.co wrote:");
     assert_eq!(attribution(&Quoted { from_name: "Al".into(), date: "d".into(), ..Default::default() }), "On d, Al wrote:");
 }
+
+#[test]
+fn a_reply_draft_is_a_line_then_one_trailing_quote() {
+    let q = generate_sample_quoted();
+
+    let plain = reply_draft(&q, None);
+    assert!(plain.starts_with("<p><br></p><blockquote><div>On "));
+    assert!(plain.ends_with("</blockquote>") && plain.matches("<blockquote>").count() == 1 && plain.contains("<br>"));
+
+    let rich = reply_draft(&q, Some("<p>original <b>html</b></p>"));
+    assert!(rich.contains("<p>original <b>html</b></p></blockquote>") && !rich.contains(&q.text));
+
+    // A blank original falls back to the plain text.
+    assert!(reply_draft(&q, Some("  ")).contains("<br>"));
+}
+
+#[test]
+fn a_reply_draft_escapes_the_attribution_and_the_plain_fallback() {
+    let evil = "<script>alert(1)</script>";
+    let q = Quoted { from_name: evil.into(), text: evil.into(), ..Default::default() };
+    let html = reply_draft(&q, None);
+    assert!(!html.contains("<script") && html.contains("&lt;script&gt;"));
+}

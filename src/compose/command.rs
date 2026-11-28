@@ -30,8 +30,12 @@ pub enum Command {
     Indent,
     Outdent,
     Quote,
+    /// Turns the current block back into a plain paragraph.
+    Unquote,
     RemoveFormat,
     Link { url: String },
+    /// A new link with its own text, for when nothing is selected.
+    InsertLink { text: String, url: String },
     Undo,
     Redo,
 }
@@ -44,6 +48,7 @@ impl Command {
             Command::FontSize(s) => (1..=7).contains(s),
             Command::ForeColor(c) | Command::BackColor(c) => css::is_color(c),
             Command::Link { url } => is_safe_link(url),
+            Command::InsertLink { text, url } => is_safe_link(url) && !text.trim().is_empty() && text.len() <= 512,
             _ => true,
         }
     }
@@ -76,12 +81,23 @@ impl Command {
             Command::Indent => ("indent", None),
             Command::Outdent => ("outdent", None),
             Command::Quote => ("formatBlock", Some("blockquote".into())),
+            Command::Unquote => ("formatBlock", Some("p".into())),
             Command::RemoveFormat => ("removeFormat", None),
             Command::Link { url } => ("createLink", Some(url.trim().to_string())),
+            // NOTE: `is_safe_link` forbids quotes and angle brackets, so the
+            // URL cannot leave the attribute; the text is escaped here.
+            Command::InsertLink { text, url } => {
+                ("insertHTML", Some(format!("<a href=\"{}\">{}</a>", url.trim(), escape_text(text.trim()))))
+            }
             Command::Undo => ("undo", None),
             Command::Redo => ("redo", None),
         }
     }
+}
+
+/// Text made safe to sit between tags.
+fn escape_text(t: &str) -> String {
+    t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
 #[cfg(test)]

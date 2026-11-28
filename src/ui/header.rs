@@ -11,6 +11,7 @@ use super::dialogs::about;
 new_action_group!(WinActions, "win");
 new_stateless_action!(AboutAction, WinActions, "about");
 new_stateless_action!(SearchAction, WinActions, "search");
+new_stateless_action!(ComposeAction, WinActions, "compose");
 new_stateless_action!(SettingsAction, WinActions, "settings");
 
 new_action_group!(AppActions, "app");
@@ -20,6 +21,8 @@ new_stateless_action!(QuitAction, AppActions, "quit");
 /// accelerators registered in [`install`].
 pub fn primary_menu() -> gio::Menu {
     let menu = gio::Menu::new();
+    // TODO: temporary entry point; the real one is a Compose button (M4.6).
+    menu.append(Some("New message"), Some("win.compose"));
     menu.append(Some("Settings"), Some("win.settings"));
     menu.append(Some("About Gears"), Some("win.about"));
     menu.append(Some("Quit"), Some("app.quit"));
@@ -27,8 +30,8 @@ pub fn primary_menu() -> gio::Menu {
 }
 
 /// Registers `win.about`, `win.search`, `win.settings` and `app.quit` plus
-/// their shortcuts. `on_search` runs for Ctrl+F, `on_settings` for "Settings".
-pub fn install(window: &adw::ApplicationWindow, on_search: impl Fn() + 'static, on_settings: impl Fn() + 'static) {
+/// their shortcuts. `on_search` runs for Ctrl+F, `on_settings` for "Settings", `on_compose` for "New message".
+pub fn install(window: &adw::ApplicationWindow, on_search: impl Fn() + 'static, on_settings: impl Fn() + 'static, on_compose: impl Fn() + 'static) {
     let app = relm4::main_application();
 
     let mut app_group = RelmActionGroup::<AppActions>::new();
@@ -44,9 +47,11 @@ pub fn install(window: &adw::ApplicationWindow, on_search: impl Fn() + 'static, 
     win_group.add_action(RelmAction::<AboutAction>::new_stateless(move |_| about::show(&parent)));
     win_group.add_action(RelmAction::<SearchAction>::new_stateless(move |_| on_search()));
     win_group.add_action(RelmAction::<SettingsAction>::new_stateless(move |_| on_settings()));
+    win_group.add_action(RelmAction::<ComposeAction>::new_stateless(move |_| on_compose()));
     win_group.register_for_widget(window);
 
     app.set_accelerators_for_action::<QuitAction>(&["<Control>q"]);
     app.set_accelerators_for_action::<SearchAction>(&["<Control>f"]);
+    app.set_accelerators_for_action::<ComposeAction>(&["<Control>n"]);
     app.set_accelerators_for_action::<SettingsAction>(&["<Control>comma"]);
 }
