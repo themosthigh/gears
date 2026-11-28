@@ -44,7 +44,7 @@ pub fn data_dir() -> PathBuf {
 }
 
 /// Order-independent key for a scope set.
-fn scope_key(scopes: &[&str]) -> String {
+pub(super) fn scope_key(scopes: &[&str]) -> String {
     let mut s: Vec<&str> = scopes.to_vec();
     s.sort_unstable();
     s.join(" ")
@@ -99,7 +99,7 @@ impl SecureStorage {
     }
 
     /// Loads the token map; an empty map means nothing is stored yet.
-    fn load(&self) -> Result<TokenMap, String> {
+    pub(super) fn load(&self) -> Result<TokenMap, String> {
         if self.use_keyring {
             match self.entry().and_then(|e| e.get_password()) {
                 Ok(json) => return serde_json::from_str(&json).map_err(|e| e.to_string()),
@@ -123,7 +123,7 @@ impl SecureStorage {
         serde_json::from_slice(&plain).map_err(|e| e.to_string())
     }
 
-    fn save(&self, map: &TokenMap) -> Result<(), String> {
+    pub(super) fn save(&self, map: &TokenMap) -> Result<(), String> {
         let json = serde_json::to_string(map).map_err(|e| e.to_string())?;
 
         if self.use_keyring {

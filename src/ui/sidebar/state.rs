@@ -61,6 +61,8 @@ pub enum Cmd {
     /// Unread count per folder id of the active account, filled in lazily.
     Counts(String, anyhow::Result<HashMap<String, u32>>),
     Unread(String, u32),
+    /// An account's profile photo bytes; `None` when it has none.
+    Photo(String, Option<Vec<u8>>),
 }
 
 /// Applies an unread delta of `view` to the folder list.
@@ -80,6 +82,8 @@ pub(super) fn adjust_unread(folders: &mut [Folder], view: &str, delta: i32) {
 impl Sidebar {
     /// Fetches the active account's folders and every account's unread count.
     pub(super) fn load(&self, sender: &ComponentSender<Self>) {
+        self.load_photo(sender);
+
         if let Some(a) = self.active.clone() {
             let source = self.source.clone();
             sender.command(move |out, _| async move {

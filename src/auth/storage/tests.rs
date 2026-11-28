@@ -79,3 +79,16 @@ async fn legacy_entry_migrates_once() {
     // A second start finds nothing left to migrate.
     assert!(legacy.get(&["s"]).await.is_none());
 }
+
+#[tokio::test]
+async fn forgetting_one_scope_set_keeps_the_mail_grant() {
+    let dir = tempfile::tempdir().unwrap();
+    let st = SecureStorage::file_only(dir.path().to_path_buf(), Some("me@x.io"));
+    st.set(&["mail"], token("gmail")).await.unwrap();
+    st.set(&["contacts", "email"], token("people")).await.unwrap();
+
+    st.forget(&["email", "contacts"]).unwrap();
+
+    assert!(access(&st, &["contacts", "email"]).await.is_none());
+    assert_eq!(access(&st, &["mail"]).await.as_deref(), Some("gmail"));
+}

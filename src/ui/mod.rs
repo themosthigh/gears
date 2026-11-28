@@ -23,6 +23,7 @@ use tokio_util::sync::CancellationToken;
 use crate::auth::{self, Account, AuthError};
 use crate::cache::{CacheHub, CachedSource};
 use crate::mail::{ImapSource, MailSource, SampleSource};
+use dialogs::settings;
 use pages::mailbox::{self, Mailbox};
 use pages::sign_in::{self, SignInPages};
 use phase::{Cmd, Msg, Phase};
@@ -96,7 +97,7 @@ impl Component for App {
 
         let mb = model.mailbox.sender().clone();
         let input = sender.input_sender().clone();
-        header::install(&root, move || mb.emit(mailbox::Msg::FocusSearch), move || input.emit(Msg::ClearCache));
+        header::install(&root, move || mb.emit(mailbox::Msg::FocusSearch), move || input.emit(Msg::OpenSettings));
 
         // Silent attempt; never opens a browser.
         sender.oneshot_command(async move {
@@ -113,7 +114,7 @@ impl Component for App {
         ComponentParts { model, widgets }
     }
 
-    fn update(&mut self, msg: Msg, sender: ComponentSender<Self>, _root: &Self::Root) {
+    fn update(&mut self, msg: Msg, sender: ComponentSender<Self>, root: &Self::Root) {
         match msg {
             Msg::SignIn => self.start_sign_in(&sender),
             Msg::Cancel => {
@@ -132,21 +133,15 @@ impl Component for App {
                 auth::set_active(&a);
                 self.active = Some(a);
             }
+            Msg::OpenSettings => {
+                let input = sender.input_sender().clone();
+                settings::show(root, self.accounts.clone(), self.hub.size_on_disk(), move || input.emit(Msg::ClearCache));
+            }
             Msg::ClearCache => {
                 let hub = self.hub.clone();
                 sender.oneshot_command(async move { Cmd::Cleared(hub.clear_all().await) });
             }
-            Msg::Mailbox(mailbox::Out::Remove(a)) => {
-                let hub = self.hub.clone();
-                sender.oneshot_command(async move {
-                    // The saved mail goes first and even when revoking the grant fails.
-                    if let Err(e) = hub.wipe(&a).await {
-                        tracing::warn!(error = %e, "could not wipe the saved mail");
-                    }
-                    let res = auth::sign_out(&a).await;
-                    Cmd::Removed(a, res)
-                });
-            }
+            Msg::Mailbox(mailbox::Out::Remove(a)) => self.remove_account(a, &sender),
         }
     }
 

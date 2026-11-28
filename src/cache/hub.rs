@@ -59,6 +59,18 @@ impl CacheHub {
         Ok(())
     }
 
+    /// Bytes the saved mail takes on disk (databases and their side files),
+    /// for the Settings dialog. A handful of `stat` calls, so cheap enough to
+    /// run on the UI thread.
+    pub fn size_on_disk(&self) -> u64 {
+        let Ok(tags) = self.tags_on_disk() else { return 0 };
+        tags.iter()
+            .flat_map(|tag| paths::sidecars(&self.dir.join(format!("{tag}.sqlite3"))))
+            .filter_map(|f| std::fs::metadata(f).ok())
+            .map(|m| m.len())
+            .sum()
+    }
+
     /// Removes the caches of accounts that no longer exist (a removal that
     /// was interrupted, or an account removed by an older version).
     pub async fn sweep_orphans(&self, accounts: &[Account]) -> anyhow::Result<usize> {

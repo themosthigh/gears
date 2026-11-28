@@ -72,7 +72,7 @@ pub fn build(m: &ThreadMessage) -> Header {
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
     row.add_css_class("thread-head");
     row.set_margin_all(10);
-    row.append(&avatar::avatar(&m.from, avatar::LARGE));
+    row.append(&avatar::build(&avatar::compose(&m.from, &m.from_addr), avatar::Size::Card));
     row.append(&who);
     let date = dim(&m.date);
     // NOTE: the date yields to the sender when the pane is narrow.

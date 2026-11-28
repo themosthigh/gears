@@ -28,7 +28,22 @@ pub fn parse(raw: &str) -> Identity {
     Identity { name: raw.trim_matches('"').to_string(), address: String::new() }
 }
 
+/// Joins a display name and an address into the `Name <addr>` form `parse`
+/// reads, so callers holding the two separately feed the resolver one string.
+pub fn compose(name: &str, address: &str) -> String {
+    match (name.trim().is_empty() || name == address, address.is_empty()) {
+        (_, true) => name.to_string(),
+        (true, false) => address.to_string(),
+        _ => format!("{name} <{address}>"),
+    }
+}
+
 impl Identity {
+    /// Lowercased address; empty when the input had none.
+    pub fn address(&self) -> &str {
+        &self.address
+    }
+
     /// Up to two uppercase initials; empty when there is nothing to go on.
     pub fn initials(&self) -> String {
         // NOTE: with no display name the local part of the address stands in

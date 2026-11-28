@@ -39,7 +39,7 @@ pub fn show(
         if a.name.is_some() {
             row.set_subtitle(&a.email);
         }
-        row.add_prefix(&avatar::avatar(&a.email, avatar::SMALL));
+        row.add_prefix(&avatar::build(&avatar::compose(a.name.as_deref().unwrap_or(""), &a.email), avatar::Size::Row));
         row.set_activatable(true);
 
         row.add_suffix(&badge::badge(unread.get(&a.email).copied().unwrap_or(0)));

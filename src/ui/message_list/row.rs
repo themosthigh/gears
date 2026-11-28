@@ -85,7 +85,7 @@ impl RowHandle {
         // NOTE: both children share one slot so the row never changes width.
         let slot = gtk::Stack::new();
         slot.set_valign(gtk::Align::Start);
-        let av = avatar::avatar(&m.from, avatar::SMALL);
+        let av = avatar::build(&avatar::compose(&m.from, &m.from_addr), avatar::Size::Row);
         slot.add_named(&av, Some("avatar"));
         let check = gtk::CheckButton::new();
         check.set_halign(gtk::Align::Center);

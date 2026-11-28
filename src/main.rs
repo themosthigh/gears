@@ -1,6 +1,8 @@
 mod auth;
 mod cache;
 mod mail;
+mod net;
+mod people;
 mod ui;
 
 use relm4::RelmApp;

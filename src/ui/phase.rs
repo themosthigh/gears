@@ -52,7 +52,9 @@ pub enum Msg {
     /// Leave a failed sign-in and return to the mailbox.
     Back,
     Mailbox(mailbox::Out),
-    /// "Clear saved mail" from the menu.
+    /// "Settings" from the menu.
+    OpenSettings,
+    /// Confirmed in the Settings dialog: delete the saved mail.
     ClearCache,
 }
 

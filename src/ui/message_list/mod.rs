@@ -15,6 +15,7 @@ mod paging;
 mod reconcile;
 mod row;
 mod row_actions;
+mod scope;
 mod search;
 mod selection;
 mod state;

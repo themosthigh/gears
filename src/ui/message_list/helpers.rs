@@ -25,6 +25,7 @@ impl MessageList {
             server_filters: source.server_side_filters(),
             source,
             account: None,
+            scope: Default::default(),
             view: "inbox".into(),
             view_name: "Inbox".into(),
             all: vec![],
@@ -88,6 +89,18 @@ impl MessageList {
     /// Back to the first page, dropping rows, selection and pending undos.
     pub(super) fn reset(&mut self, sender: &ComponentSender<Self>) {
         self.restart(sender, false);
+    }
+
+    /// Forgets what belonged to the previous account: the filter (model and
+    /// switcher buttons), the folder list "Move to" offers and the open message.
+    pub(super) fn reset_for_account(&mut self) {
+        self.filter = Filter::All;
+        self.switcher.emit(super::filter::Reset);
+        self.folders.clear();
+        self.selection.clear();
+        self.selected = None;
+        self.ops.clear();
+        self.dirty = true;
     }
 
     /// [`Self::reset`]; `refresh` makes the server be asked even if it was just.

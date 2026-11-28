@@ -7,9 +7,13 @@
 mod accounts;
 mod crypto;
 mod flow;
+mod photo;
+pub(crate) mod photo_cache;
 mod profile;
 mod session;
 mod storage;
+mod storage_scoped;
+mod contacts;
 
 use std::fmt;
 
@@ -18,10 +22,11 @@ use yup_oauth2::error::AuthErrorCode;
 
 // NOTE: the cache module names its per-account files the same way tokens are
 // named, and creates its directories with the same permissions.
-pub(crate) use crypto::ensure_private_dir;
+pub(crate) use crypto::{ensure_private_dir, write_private};
 pub(crate) use storage::{data_dir, file_tag};
 
-#[allow(unused_imports)]
+pub use photo::{forget as forget_photo, load as load_photo};
+pub use contacts::{contacts_token, forget_contacts, grant_contacts, has_contacts_grant};
 pub use session::access_token;
 pub use session::{ active, restore, set_active, sign_in, sign_out};
 

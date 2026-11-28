@@ -5,6 +5,7 @@ use relm4::adw;
 use relm4::adw::prelude::*;
 use relm4::prelude::*;
 
+use super::scope::Change;
 use super::selection::{SelectKind, Tri};
 use super::state::{Cmd, MessageList, Msg, Out};
 use super::MessageListWidgets;
@@ -19,6 +20,15 @@ impl MessageList {
     ) {
         match msg {
             Msg::Show { account, view, name } => {
+                let change = self.scope.enter(&account.email, &view);
+                if change == Change::Account {
+                    self.reset_for_account();
+                }
+                // The previous view's rows are gone, so start at the top again.
+                if w.scroller.vadjustment().value() != 0.0 {
+                    w.scroller.vadjustment().set_value(0.0);
+                }
+
                 self.account = Some(account.clone());
                 self.view = view;
                 self.view_name = name;
