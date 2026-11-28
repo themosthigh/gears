@@ -39,7 +39,7 @@ fn chip(msg_id: &str, a: &Attachment, ctx: &Rc<Ctx>) -> gtk::Box {
     label.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
     label.set_max_width_chars(28);
     let size = gtk::Label::new(Some(&a.size_label()));
-    size.add_css_class("dim-label");
+    size.add_css_class("thread-meta");
 
     let inner = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     inner.append(&gtk::Image::from_icon_name(icon_for(&a.mime)));

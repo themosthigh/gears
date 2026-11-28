@@ -1,30 +1,40 @@
-//! The header row of a message: avatar, "Name <address>", date and the
-//! "to me" line with its expandable details, laid out like Gmail's.
+//! The header row of a message: avatar, sender, a one-line snippet while
+//! folded, a small date and a chevron. Open, it shows "to me" with a
+//! disclosure for the full details, laid out like Gmail's.
 
+use chrono::NaiveDateTime;
 use relm4::gtk;
 use relm4::gtk::prelude::*;
-use relm4::RelmWidgetExt;
 
+use super::when;
 use crate::mail::ThreadMessage;
 use crate::ui::components::avatar;
 use crate::ui::icons;
 
-/// Left edge of the body: header padding (10) + avatar (32) + gap (10), so
-/// text lines up under the sender's name.
-pub const BODY_INDENT: i32 = 52;
+/// Left edge of the details text: header inset (2 + 6, see style) + avatar (32) + gap (10),
+/// so it lines up under the sender's name. The body itself uses the full width.
+const DETAILS_INDENT: i32 = 50;
 
 pub struct Header {
-    /// Click target that folds and unfolds the message.
+    /// Click and keyboard target that folds and unfolds the message.
     pub row: gtk::Box,
-    /// Second line: "to me" when open, the snippet when folded.
-    pub sub: gtk::Label,
     /// Full from / to / date block, hidden until the arrow is pressed.
     pub details: gtk::Revealer,
+    addr: gtk::Label,
+    snippet: gtk::Label,
+    sub_line: gtk::Box,
+    date: gtk::Label,
+    chevron: gtk::Image,
+    has_addr: bool,
+    /// The date as shown folded and as shown open (with the relative hint).
+    dates: (String, String),
 }
 
-fn dim(text: &str) -> gtk::Label {
+/// A small, dimmed line of metadata.
+fn meta(text: &str) -> gtk::Label {
     let l = gtk::Label::new(Some(text));
-    l.add_css_class("dim-label");
+    l.add_css_class("caption");
+    l.add_css_class("thread-meta");
     l.set_xalign(0.0);
     l.set_ellipsize(gtk::pango::EllipsizeMode::End);
     l
@@ -40,97 +50,93 @@ pub fn sender_line(m: &ThreadMessage) -> String {
     if m.from_addr.is_empty() || m.from == m.from_addr { m.from.clone() } else { format!("{} <{}>", m.from, m.from_addr) }
 }
 
-pub fn build(m: &ThreadMessage) -> Header {
-    let name = gtk::Label::new(Some(&m.from));
-    name.add_css_class("heading");
-    name.set_xalign(0.0);
-    name.set_ellipsize(gtk::pango::EllipsizeMode::End);
+impl Header {
+    /// `snippet` is the one-line preview shown while folded; `now` dates the "ago" hint.
+    pub fn build(m: &ThreadMessage, snippet: &str, now: NaiveDateTime) -> Self {
+        let name = gtk::Label::new(Some(&m.from));
+        name.add_css_class("thread-name");
+        name.set_xalign(0.0);
+        name.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        name.set_max_width_chars(28);
 
-    let addr = dim(&format!("<{}>", m.from_addr));
-    addr.set_visible(!m.from_addr.is_empty());
-    let title = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    title.append(&name);
-    title.append(&addr);
+        let addr = meta(&format!("<{}>", m.from_addr));
+        let snip = meta(snippet);
+        snip.set_hexpand(true);
+        let title = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        title.append(&name);
+        title.append(&addr);
+        title.append(&snip);
 
-    let sub = dim("");
-    sub.set_hexpand(true);
-    let arrow = gtk::ToggleButton::new();
-    arrow.set_icon_name(icons::chrome::CHEVRON_OPEN);
-    arrow.add_css_class("flat");
-    arrow.add_css_class("circular");
-    arrow.set_valign(gtk::Align::Center);
-    arrow.set_tooltip_text(Some("Show details"));
-    let sub_line = gtk::Box::new(gtk::Orientation::Horizontal, 2);
-    sub_line.append(&sub);
-    sub_line.append(&arrow);
+        let to = meta(&recipient_line(m));
+        let arrow = gtk::ToggleButton::new();
+        arrow.set_icon_name(icons::chrome::CHEVRON_OPEN);
+        arrow.add_css_class("flat");
+        arrow.add_css_class("circular");
+        arrow.add_css_class("thread-details-toggle");
+        arrow.set_valign(gtk::Align::Center);
+        arrow.set_tooltip_text(Some("Show details"));
+        let sub_line = gtk::Box::new(gtk::Orientation::Horizontal, 2);
+        sub_line.append(&to);
+        sub_line.append(&arrow);
 
-    let who = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    who.set_hexpand(true);
-    who.append(&title);
-    who.append(&sub_line);
+        let who = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        who.set_hexpand(true);
+        who.append(&title);
+        who.append(&sub_line);
 
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-    row.add_css_class("thread-head");
-    row.set_margin_all(10);
-    row.append(&avatar::build(&avatar::compose(&m.from, &m.from_addr), avatar::Size::Card));
-    row.append(&who);
-    let date = dim(&m.date);
-    // NOTE: the date yields to the sender when the pane is narrow.
-    date.set_max_width_chars(24);
-    date.set_valign(gtk::Align::Start);
-    row.append(&date);
+        let dates = (when::label(&m.date, now, false), when::label(&m.date, now, true));
+        let date = meta(&dates.0);
+        // NOTE: the date yields to the sender when the pane is narrow.
+        date.set_valign(gtk::Align::Start);
+        let chevron = gtk::Image::from_icon_name(icons::chrome::CHEVRON_CLOSED);
+        chevron.add_css_class("thread-meta");
+        chevron.set_valign(gtk::Align::Start);
 
-    let text = gtk::Label::new(Some(&format!("from: {}\nto: {}\ndate: {}", sender_line(m), m.to, m.date)));
-    text.set_xalign(0.0);
-    // NOTE: long recipient lists and addresses must wrap, not widen the pane.
-    text.set_hexpand(true);
-    text.set_wrap(true);
-    text.set_wrap_mode(gtk::pango::WrapMode::WordChar);
-    text.set_selectable(true);
-    text.add_css_class("dim-label");
-    text.set_margin_start(BODY_INDENT);
-    text.set_margin_bottom(8);
-    let details = gtk::Revealer::new();
-    details.set_child(Some(&text));
-    arrow.bind_property("active", &details, "reveal-child").sync_create().build();
+        let row = gtk::Box::builder()
+            .orientation(gtk::Orientation::Horizontal)
+            .spacing(10)
+            .focusable(true)
+            .accessible_role(gtk::AccessibleRole::Button)
+            .build();
+        row.add_css_class("thread-head");
+        row.append(&avatar::build(&avatar::compose(&m.from, &m.from_addr), avatar::Size::Card));
+        row.append(&who);
+        row.append(&date);
+        row.append(&chevron);
 
-    Header { row, sub, details }
+        let text = gtk::Label::new(Some(&format!("from: {}\nto: {}\ndate: {}", sender_line(m), m.to, m.date)));
+        text.set_xalign(0.0);
+        // NOTE: long recipient lists and addresses must wrap, not widen the pane.
+        text.set_hexpand(true);
+        text.set_wrap(true);
+        text.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        text.set_selectable(true);
+        text.add_css_class("caption");
+        text.add_css_class("thread-meta");
+        text.set_margin_start(DETAILS_INDENT);
+        text.set_margin_bottom(6);
+        let details = gtk::Revealer::new();
+        details.set_child(Some(&text));
+        arrow.bind_property("active", &details, "reveal-child").sync_create().build();
+
+        let header = Self { row, details, addr, snippet: snip, sub_line, date, chevron, has_addr: !m.from_addr.is_empty(), dates };
+        header.set_open(false);
+        header
+    }
+
+    /// Switches between the one-line look and the open one.
+    pub fn set_open(&self, open: bool) {
+        self.snippet.set_visible(!open);
+        self.addr.set_visible(open && self.has_addr);
+        self.sub_line.set_visible(open);
+        self.details.set_visible(open);
+        self.date.set_label(if open { &self.dates.1 } else { &self.dates.0 });
+        self.chevron.set_icon_name(Some(if open { icons::chrome::CHEVRON_OPEN } else { icons::chrome::CHEVRON_CLOSED }));
+        self.row.update_state(&[gtk::accessible::State::Expanded(Some(open))]);
+        self.row.set_tooltip_text(Some(if open { "Collapse message" } else { "Expand message" }));
+    }
 }
 
 #[cfg(test)]
-mod tests {
-    use fake::Fake;
-    use fake::faker::internet::en::SafeEmail;
-    use fake::faker::name::en::FirstName;
-
-    use super::*;
-
-    fn generate_sample_person() -> (String, String) {
-        (FirstName().fake(), SafeEmail().fake())
-    }
-
-    fn msg(from: &str, addr: &str, to: &str, me: bool) -> ThreadMessage {
-        ThreadMessage { from: from.into(), from_addr: addr.into(), to: to.into(), is_me: me, ..Default::default() }
-    }
-
-    #[test]
-    fn received_mail_is_addressed_to_me() {
-        let (name, addr) = generate_sample_person();
-        let (_, mine) = generate_sample_person();
-        assert_eq!(recipient_line(&msg(&name, &addr, &mine, false)), "to me");
-    }
-
-    #[test]
-    fn sent_mail_names_the_recipient() {
-        let (name, addr) = generate_sample_person();
-        let (_, other) = generate_sample_person();
-        assert_eq!(recipient_line(&msg(&name, &addr, &other, true)), format!("to {other}"));
-    }
-
-    #[test]
-    fn the_address_is_not_repeated_when_it_is_the_name() {
-        let (name, addr) = generate_sample_person();
-        assert_eq!(sender_line(&msg(&name, &addr, "", false)), format!("{name} <{addr}>"));
-        assert_eq!(sender_line(&msg(&addr, &addr, "", false)), addr);
-    }
-}
+#[path = "card_header_tests.rs"]
+mod tests;

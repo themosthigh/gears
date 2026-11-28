@@ -3,6 +3,7 @@
 //! strings, so it is tested without a display.
 
 use super::sanitize::CSP;
+use super::palette::web::{self as web_palette, QUOTE_BORDER};
 
 /// Name of the script message handler the height reports arrive on.
 pub const HEIGHT_HANDLER: &str = "gearsHeight";
@@ -55,14 +56,16 @@ pub fn document(body: &str, dark: bool) -> String {
         (false, _) => ("light", "background:transparent;color:#1f1f1f"),
     };
 
+    let fold = web_palette::fold_css(scheme == "dark");
+
     format!(
         "<!doctype html><html><head><meta charset=\"utf-8\">\
          <meta http-equiv=\"Content-Security-Policy\" content=\"{CSP}\">\
          <style>:root{{color-scheme:{scheme}}}\
          html,body{{margin:0;padding:0;{canvas}}}\
          body{{font:14px/1.5 system-ui,sans-serif}}\
-         #{ROOT_ID}{{display:flow-root;padding:0 12px 4px 0}}{FIT_CSS}\
-         blockquote{{margin-left:0;padding-left:12px;border-left:3px solid #8884}}\
+         #{ROOT_ID}{{display:flow-root;padding:0 0 4px 0}}{FIT_CSS}{fold}\
+         blockquote{{margin-left:0;padding-left:12px;border-left:3px solid {QUOTE_BORDER}}}\
          </style></head><body><div id=\"{ROOT_ID}\">{body}</div></body></html>"
     )
 }
@@ -114,6 +117,18 @@ mod tests {
         }
         assert!(doc.contains("table{max-width:100%"));
         assert!(doc.contains("img,video,svg,canvas{max-width:100%"));
+    }
+
+    #[test]
+    fn the_page_styles_the_fold_chip_and_adds_no_script() {
+        let doc = document("<p>x</p>", false);
+        assert!(doc.contains("details.gears-fold>summary") && doc.contains("script-src 'none'"));
+        assert!(!doc.contains("<script"));
+    }
+
+    #[test]
+    fn the_page_does_not_pad_the_right_edge() {
+        assert!(document("<p>x</p>", false).contains("padding:0 0 4px 0"));
     }
 
     #[test]

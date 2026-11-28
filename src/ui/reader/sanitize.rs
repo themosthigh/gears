@@ -78,6 +78,10 @@ pub fn clean(html: &str) -> Clean {
         .link_rel(Some("noopener noreferrer"))
         .add_generic_attributes(["style", "align", "valign", "bgcolor", "dir", "lang", "color"])
         .add_tag_attributes("img", ["width", "height"])
+        // NOTE: only the quote classes and Outlook's reply id survive (see
+        // `quote::marks`), so the folder can find the quote after cleaning.
+        .add_tag_attributes("div", ["class", "id"])
+        .add_tag_attributes("blockquote", ["class"])
         .add_tag_attributes("table", ["width", "border", "cellpadding", "cellspacing"])
         .add_tag_attributes("td", ["width", "height", "colspan", "rowspan"])
         // Rewriting runs after ammonia's own scheme check, so `data:` and
@@ -86,6 +90,8 @@ pub fn clean(html: &str) -> Clean {
             ("img", "src") => image_src(value).map(Cow::Owned),
             (_, "href") if is_web_link(value) => Some(Cow::Borrowed(value)),
             (_, "href") => None,
+            (_, "class") => super::quote::marks::keep_class(value).map(Cow::Owned),
+            (_, "id") => super::quote::marks::keep_id(value).then_some(Cow::Borrowed(value)),
             _ => Some(Cow::Borrowed(value)),
         });
 
