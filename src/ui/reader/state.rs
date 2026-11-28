@@ -7,7 +7,7 @@ use relm4::prelude::*;
 
 use crate::auth::Account;
 use super::composer::ReplyBox;
-use crate::mail::{MailSource, Message, MessageSummary, ThreadMessage};
+use crate::mail::{MailSource, Message, MessageSummary, ReplyKind, ThreadMessage};
 
 pub(super) enum State {
     Empty,
@@ -24,8 +24,12 @@ pub struct MessageView {
     pub(super) state: State,
     pub(super) thread: Vec<ThreadMessage>,
     pub(super) reply: ReplyBox,
-    /// The source can never write: flags, labels and sending are disabled.
-    pub(super) read_only: bool,
+    /// More and Labels are placeholders until forward and drafts exist; on
+    /// only for sources that claim `Caps::drafts`.
+    pub(super) placeholders: bool,
+    /// The Message-ID of the reply being sent and what it was made of, kept
+    /// until it is delivered so a retry of the same text is the same message.
+    pub(super) draft: Option<(u64, String)>,
     /// `Caps::flags`: star and unread can be written.
     pub(super) flags: bool,
     /// Reply was asked for before the message finished loading.
@@ -45,7 +49,7 @@ pub enum Msg {
     /// Flags changed from outside (bulk actions in the list).
     Sync(MessageSummary),
     FocusComposer,
-    Send(String),
+    Send(String, ReplyKind),
 }
 
 #[derive(Debug)]
@@ -72,18 +76,9 @@ impl MessageView {
         }
     }
 
-    /// Replies in the open thread; the answer arrives as `Cmd::Sent`.
-    pub(super) fn send(&mut self, text: String, sender: &ComponentSender<Self>) {
-        let (Some(acct), Some(cur)) = (self.account.clone(), self.current.clone()) else { return };
-        self.reply.set_busy(true);
-
-        let source = self.source.clone();
-        sender.oneshot_command(async move { Cmd::Sent(cur.id.clone(), source.send(&acct, &cur.id, &text).await) });
-    }
-
     /// Tooltip of a write action: why it is off, or what it does.
     pub(super) fn tip(&self, normal: &'static str) -> &'static str {
-        if self.read_only { crate::ui::components::menu_item::READ_ONLY_TIP } else { normal }
+        if self.placeholders { normal } else { crate::ui::components::menu_item::READ_ONLY_TIP }
     }
 
     /// Star and unread only need flag support, which a source can have
@@ -98,7 +93,7 @@ impl MessageView {
 
     /// Whether a write action of the open message can be used.
     pub(super) fn can_write(&self) -> bool {
-        self.current.is_some() && !self.read_only
+        self.current.is_some() && self.placeholders
     }
 
     /// What the cards of the open account need; `None` before one is chosen.

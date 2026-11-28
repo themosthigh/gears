@@ -26,6 +26,7 @@ mod session;
 mod snippet;
 mod summary;
 mod sync_ops;
+mod threading;
 mod threads;
 mod transport;
 mod watch;
@@ -41,7 +42,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use futures::FutureExt;
 
-use super::{ApplyReport, BulkAction, Caps, Validity, Folder, MailError, MailQuery, MailSource, Message, MessageSummary, Page, PageRequest, ThreadMessage};
+use super::{sent_message, Mailer, Outgoing, ApplyReport, BulkAction, Caps, Validity, Folder, MailError, MailQuery, MailSource, Message, MessageSummary, Page, PageRequest, ThreadMessage};
 use crate::auth::Account;
 pub(crate) use dates::list_parts;
 use cache::UidCache;
@@ -50,6 +51,8 @@ use pool::Pool;
 
 #[derive(Default)]
 pub struct ImapSource {
+    /// Sends replies; `None` when sending is not available, which `Caps::send` reports.
+    mailer: Option<Mailer>,
     pool: Pool,
     // NOTE: shared, because the operations handed to the pool must own what they use.
     cache: Arc<UidCache>,
@@ -61,7 +64,12 @@ pub struct ImapSource {
 
 impl ImapSource {
     pub fn new() -> Self {
-        Self::default()
+        Self { mailer: Some(Mailer::gmail()), ..Self::default() }
+    }
+
+    #[cfg(test)]
+    fn with_mailer(mailer: Option<Mailer>) -> Self {
+        Self { mailer, ..Self::default() }
     }
 }
 
@@ -138,14 +146,28 @@ impl MailSource for ImapSource {
         Err(MailError::ReadOnly.into())
     }
 
+    async fn send_message(&self, acct: &Account, out: Outgoing) -> anyhow::Result<ThreadMessage> {
+        let mailer = self.mailer.as_ref().ok_or(MailError::Unsupported)?;
+
+        // NOTE: the transport only; no IMAP session is opened, and nothing is
+        // appended to Sent because Gmail files the relayed message itself.
+        mailer.send(acct, &out).await?;
+        Ok(sent_message(&out, dates::full(Some(now_secs()))))
+    }
+
     fn capabilities(&self) -> Caps {
-        // TODO: send in M5, drafts in M6.
-        Caps { flags: true, move_: true, ..Caps::default() }
+        // TODO: drafts in M5.
+        Caps { flags: true, move_: true, send: self.mailer.is_some(), ..Caps::default() }
     }
 
     fn server_side_filters(&self) -> bool {
         true
     }
+}
+
+/// Seconds since the epoch, for the date of a message just sent.
+fn now_secs() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
 }
 
 #[cfg(test)]

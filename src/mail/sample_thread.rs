@@ -74,6 +74,7 @@ pub fn generate_sample_thread(
             html: rich.html,
             attachments: rich.attachments,
             is_me: me,
+            ..Default::default()
         });
     }
     out

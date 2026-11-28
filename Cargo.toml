@@ -36,6 +36,8 @@ ammonia = "4.2.5"
 webkit6 = "0.5"
 url = "2.5.9"
 sha2 = "0.11"
+# NOTE: SMTP + MIME only; no native-tls (IMAP already links it), rustls with ring via tokio.
+lettre = { version = "=0.11.24", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls-tls"] }
 
 
 [target.aarch64-apple-darwin]

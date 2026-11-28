@@ -6,6 +6,7 @@ use mail_parser::{Message, MessageParser, PartKind};
 use super::raw::RawFetch;
 use super::dates;
 use super::parts;
+use super::threading;
 use super::summary::{self, message_id};
 use crate::mail::{Message as Mail, ThreadMessage};
 
@@ -47,6 +48,7 @@ pub fn thread_message(f: &RawFetch, mailbox: &str, me: &str) -> ThreadMessage {
     let stamp = m.and_then(|m| m.date()).map(|d| d.to_timestamp()).or(f.internal);
 
     let body = m.map(plain_text).unwrap_or_default();
+    let head = m.map(threading::of).unwrap_or_default();
 
     ThreadMessage {
         id: message_id(mailbox, f.uid),
@@ -60,6 +62,10 @@ pub fn thread_message(f: &RawFetch, mailbox: &str, me: &str) -> ThreadMessage {
         // and `MailSource::attachment` fetches the bytes on demand.
         html: m.and_then(parts::html_body),
         attachments: m.map(parts::attachments).unwrap_or_default(),
+        rfc_id: head.rfc_id,
+        references: head.references,
+        cc: head.cc,
+        reply_to: head.reply_to,
     }
 }
 

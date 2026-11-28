@@ -30,6 +30,14 @@ impl Mode {
             Mode::ReplyAll => "Reply all",
         }
     }
+
+    /// Who the answer goes to, as the pure recipient rules know it.
+    pub fn kind(self) -> crate::mail::ReplyKind {
+        match self {
+            Mode::Reply => crate::mail::ReplyKind::Reply,
+            Mode::ReplyAll => crate::mail::ReplyKind::ReplyAll,
+        }
+    }
 }
 
 /// `lines` is the number of visual lines (wrapping included).

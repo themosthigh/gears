@@ -24,7 +24,7 @@ pub(super) struct Inner {
     pub(super) layout: Cell<Layout>,
     pub(super) expanded: Cell<bool>,
     pub(super) recipient: RefCell<String>,
-    pub(super) on_send: Box<dyn Fn(String)>,
+    pub(super) on_send: Box<dyn Fn(String, Mode)>,
 }
 pub struct ReplyBox(Rc<Inner>);
 
@@ -47,7 +47,7 @@ impl Inner {
     pub(super) fn send_now(&self) {
         let text = self.text();
         if sendable(&text) && !self.busy.get() {
-            (self.on_send)(text);
+            (self.on_send)(text, self.mode.get());
         }
     }
 
@@ -102,10 +102,9 @@ impl Inner {
 }
 
 impl ReplyBox {
-    /// `on_send` gets the draft when Send or Enter is used (Shift+Enter breaks the line).
-    // TODO: pass the Reply / Reply all choice to `MailSource::send`, which
-    // needs the recipients of the whole thread.
-    pub fn new(on_send: impl Fn(String) + 'static) -> Self {
+    /// `on_send` gets the draft and the Reply / Reply all choice when Send or
+    /// Enter is used (Shift+Enter breaks the line).
+    pub fn new(on_send: impl Fn(String, Mode) + 'static) -> Self {
         let w = parts::build();
         let (menu, pop) = (w.menu.clone(), w.pop.clone());
         let inner = Rc::new(Inner {

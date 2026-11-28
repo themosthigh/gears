@@ -9,6 +9,7 @@ use std::fmt;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MailError {
     /// The source never writes (see `MailSource::read_only`).
+    #[allow(dead_code)]
     ReadOnly,
     /// The connection failed or dropped. Retrying may work.
     Network(String),
@@ -25,6 +26,9 @@ pub enum MailError {
     /// The mailbox was renumbered (UIDVALIDITY changed) since the UI listed it;
     /// nothing was written.
     MailboxChanged,
+    /// The message to send cannot be built (an address that does not parse, no
+    /// recipient). Carries a fixed reason, never an address or any text.
+    Invalid(&'static str),
 }
 
 impl MailError {
@@ -53,6 +57,7 @@ impl fmt::Display for MailError {
             Self::Stale => write!(f, "Couldn't refresh; showing saved mail"),
             Self::Protocol(e) => write!(f, "The mail server said no: {e}"),
             Self::MailboxChanged => write!(f, "This folder changed on the server; refresh it and try again"),
+            Self::Invalid(why) => write!(f, "This message can't be sent: {why}"),
             Self::Unsupported => write!(f, "Gears cannot do that on this account yet"),
         }
     }

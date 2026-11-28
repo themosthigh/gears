@@ -35,6 +35,12 @@ pub fn heading(days: i64) -> String {
     format!("{}, {} {}", WEEKDAYS[weekday], MONTHS[(month - 1) as usize], day)
 }
 
+/// "Saturday, November 28, 22:31" for this moment (UTC), what a message just sent shows.
+pub fn now_label() -> String {
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
+    format!("{}, {:02}:{:02}", heading(today()), secs % 86_400 / 3600, secs % 3600 / 60)
+}
+
 #[cfg(test)]
 mod tests {
     use super::heading;
