@@ -13,6 +13,7 @@ use super::filter::FilterSwitcher;
 use super::footer::Footer;
 use super::paging::Pager;
 use super::row::RowHandle;
+use super::scope::Scope;
 use super::selection::{SelectKind, Selection};
 use super::toolbar::SelectionToolbar;
 use crate::auth::Account;
@@ -37,6 +38,8 @@ pub(super) struct Op {
 pub struct MessageList {
     pub(super) source: Arc<dyn MailSource>,
     pub(super) account: Option<Account>,
+    /// Account and view of the rows on screen; tells a view change from an account switch.
+    pub(super) scope: Scope,
     pub(super) view: String,
     pub(super) view_name: String,
     /// Every row loaded so far, in source order. Filters apply on top.

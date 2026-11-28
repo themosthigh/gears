@@ -132,8 +132,7 @@ pub async fn sign_in(
 }
 
 /// A valid access token for one account, refreshed if about to expire.
-// NOTE: unused until a real IMAP `MailSource` replaces the sample one.
-#[allow(dead_code)]
+// NOTE: silent: a missing or revoked grant is an error, never a browser window.
 pub async fn access_token(account: &Account) -> Result<SecretString, AuthError> {
     let auth = flow::build(SecureStorage::for_account(&account.email), None).await?;
     let token = auth.token(SCOPES).await?;
@@ -158,6 +157,10 @@ pub async fn sign_out(account: &Account) -> Result<(), AuthError> {
             }
         }
     }
+
+    // NOTE: the optional contacts grant is a separate token; best effort, as
+    // the wipe below deletes it locally either way.
+    super::contacts::revoke(&storage).await;
 
     blocking(move || storage.wipe()).await?;
     with_index(|i| i.remove(&account.email));

@@ -55,7 +55,8 @@ pub enum Out {
 
 #[derive(Debug)]
 pub enum Cmd {
-    Loaded(String, anyhow::Result<Message>),
+    /// Account email, message id, answer; ids are only unique within one account.
+    Loaded(String, String, anyhow::Result<Message>),
     Sent(String, anyhow::Result<ThreadMessage>),
 }
 
@@ -111,9 +112,9 @@ impl MessageView {
         let source = self.source.clone();
         sender.command(move |out, _| async move {
             if let Some(saved) = source.cached_message(&acct, &cur.id).await {
-                out.emit(Cmd::Loaded(cur.id.clone(), Ok(saved)));
+                out.emit(Cmd::Loaded(acct.email.clone(), cur.id.clone(), Ok(saved)));
             }
-            out.emit(Cmd::Loaded(cur.id.clone(), source.message(&acct, &cur.id).await));
+            out.emit(Cmd::Loaded(acct.email.clone(), cur.id.clone(), source.message(&acct, &cur.id).await));
         });
     }
 }

@@ -31,6 +31,7 @@ impl MessageView {
             }
             Msg::Clear => {
                 self.current = None;
+                self.pending_focus = false;
                 self.thread.clear();
                 self.shown = None;
                 self.reply.reset();
@@ -74,9 +75,11 @@ impl MessageView {
         sender: ComponentSender<Self>,
     ) {
         match cmd {
-            Cmd::Loaded(id, res) => {
-                // Ignore answers for a message that is no longer selected.
-                if self.current.as_ref().map(|c| &c.id) != Some(&id) {
+            Cmd::Loaded(email, id, res) => {
+                // Ignore answers for a message that is no longer selected, or
+                // that belongs to the account that was switched away from.
+                let same_account = self.account.as_ref().is_some_and(|a| a.email == email);
+                if !same_account || self.current.as_ref().map(|c| &c.id) != Some(&id) {
                     return;
                 }
                 match res {

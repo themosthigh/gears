@@ -36,12 +36,18 @@ pub fn apply(all: &[MessageSummary], filter: Filter, query: &str) -> Vec<Message
         .collect()
 }
 
+/// Puts the switcher back on "All" (the account changed).
+#[derive(Debug)]
+pub struct Reset;
+
 /// Bottom bar of the list pane; reports the chosen [`Filter`].
-pub struct FilterSwitcher;
+pub struct FilterSwitcher {
+    all: gtk::ToggleButton,
+}
 
 impl SimpleComponent for FilterSwitcher {
     type Init = ();
-    type Input = ();
+    type Input = Reset;
     type Output = Filter;
     type Root = gtk::Box;
     type Widgets = ();
@@ -85,7 +91,12 @@ impl SimpleComponent for FilterSwitcher {
             });
             root.append(&button);
         }
-        ComponentParts { model: FilterSwitcher, widgets: () }
+        let all = first.expect("the switcher has buttons");
+        ComponentParts { model: FilterSwitcher { all }, widgets: () }
+    }
+
+    fn update(&mut self, _: Reset, _sender: ComponentSender<Self>) {
+        self.all.set_active(true);
     }
 }
 

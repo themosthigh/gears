@@ -4,6 +4,7 @@
 mod counts;
 mod row;
 mod state;
+mod switch;
 
 pub use state::{Cmd, Msg, Out, Sidebar};
 
@@ -33,16 +34,14 @@ impl Component for Sidebar {
     view! {
         adw::ToolbarView {
             add_top_bar = &adw::HeaderBar {
-                set_show_title: false,
+                // The switcher is the title: it spans all the room the menu button leaves.
+                set_title_widget: Some(&model.switcher.root),
 
                 pack_end = &gtk::MenuButton {
                     set_icon_name: icons::chrome::MENU,
                     set_primary: true,
                     set_menu_model: Some(&header::primary_menu()),
                 },
-
-                // Packed second, so it sits just left of the menu button.
-                pack_end: &model.switcher.root,
             },
 
             #[wrap(Some)]
@@ -101,11 +100,10 @@ impl Component for Sidebar {
     ) {
         match msg {
             Msg::SetAccounts { accounts, active } => {
+                switch::forget_removed(&self.accounts, &accounts);
                 self.accounts = accounts;
                 self.active = active;
-                self.selected = "inbox".into();
-                self.folders.clear();
-                self.error = None;
+                switch::reset_nav(&mut self.folders, &mut self.selected, &mut self.error);
                 self.load(&sender);
             }
             Msg::ViewActivated(id) => {
@@ -116,7 +114,7 @@ impl Component for Sidebar {
             Msg::AccountActivated(email) => {
                 let acct = self.accounts.iter().find(|a| a.email == email).cloned();
                 if let Some(a) = acct.filter(|a| Some(a) != self.active.as_ref()) {
-                    let _ = sender.output(Out::AccountSwitched(a));
+                    self.switch_to(a, &sender);
                 }
             }
             Msg::AdjustUnread { view, delta } => state::adjust_unread(&mut self.folders, &view, delta),
@@ -183,6 +181,8 @@ impl Component for Sidebar {
             Cmd::Unread(email, n) => {
                 self.unread.insert(email, n);
             }
+            // Only avatars change: no list rebuild.
+            Cmd::Photo(email, bytes) => switch::set_photo(&email, bytes),
         }
         self.update_view(widgets, sender);
         if before != (self.folders.clone(), self.error.clone(), self.unread.clone()) {

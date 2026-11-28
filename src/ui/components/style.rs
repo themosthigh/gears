@@ -9,6 +9,12 @@ const CSS: &str = "
     font-size: smaller;
     font-weight: bold;
 }
+/* NOTE: the stock flat button pads 10px on each side, which on top of the headerbar's own
+   margin leaves the avatar far from the edge of the sidebar. */
+.account-switcher {
+    padding: 3px 8px 3px 3px;
+    min-height: 0;
+}
 .quote-block {
     background: alpha(currentColor, 0.06);
     border-radius: 12px;

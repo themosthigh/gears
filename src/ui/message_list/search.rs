@@ -49,6 +49,11 @@ impl MessageList {
     }
 
     pub(super) fn filter_changed(&mut self, filter: Filter, sender: &ComponentSender<Self>) {
+        // NOTE: an account switch resets the model and the switcher; the
+        // switcher's echo must not load the list a second time.
+        if filter == self.filter {
+            return;
+        }
         self.filter = filter;
         self.selection.clear();
         self.dirty = true;

@@ -27,10 +27,10 @@ const PANE_WIDTH: f64 = 300.0;
 const PANE_FRACTION: f64 = 0.3;
 
 pub struct Mailbox {
-    active: Option<Account>,
-    sidebar: Controller<Sidebar>,
-    list: Controller<MessageList>,
-    reader: Controller<MessageView>,
+    pub(super) active: Option<Account>,
+    pub(super) sidebar: Controller<Sidebar>,
+    pub(super) list: Controller<MessageList>,
+    pub(super) reader: Controller<MessageView>,
 }
 
 #[derive(Debug)]
@@ -50,17 +50,6 @@ pub enum Out {
     AddAccount,
     Switched(Account),
     Remove(Account),
-}
-
-impl Mailbox {
-    /// Points the list at a view of the active account and clears the reader.
-    fn show_view(&self, id: &str, name: &str) {
-        if let Some(account) = self.active.clone() {
-            let (view, name) = (id.to_string(), name.to_string());
-            self.list.emit(message_list::Msg::Show { account, view, name });
-            self.reader.emit(reader::Msg::Clear);
-        }
-    }
 }
 
 #[relm4::component(pub)]
@@ -150,7 +139,9 @@ impl Component for Mailbox {
                 widgets.inner.set_show_content(false);
             }
             Msg::Sidebar(sidebar::Out::AccountSwitched(a)) => {
-                self.active = Some(a.clone());
+                // NOTE: the sidebar already reloaded itself; the list and the reader still show the old account.
+                self.switch_account(&a);
+                widgets.inner.set_show_content(false);
                 let _ = sender.output(Out::Switched(a));
             }
             Msg::Sidebar(sidebar::Out::AddAccount) => drop(sender.output(Out::AddAccount)),
