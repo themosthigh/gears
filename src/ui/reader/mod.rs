@@ -1,0 +1,177 @@
+// DUMMY
+//! Reader pane: star / unread toggles, reply and more menu, message body.
+
+mod body;
+mod card;
+mod composer;
+mod composer_layout;
+mod composer_parts;
+mod state;
+mod thread;
+mod update;
+
+use std::sync::Arc;
+
+use relm4::adw;
+use relm4::gtk;
+use relm4::adw::prelude::*;
+use relm4::prelude::*;
+
+use super::components::status;
+use crate::mail::MailSource;
+pub use state::{Cmd, MessageView, Msg, Out};
+use state::State;
+
+#[relm4::component(pub)]
+impl Component for MessageView {
+    type Init = Arc<dyn MailSource>;
+    type Input = Msg;
+    type Output = Out;
+    type CommandOutput = Cmd;
+
+    view! {
+        adw::ToolbarView {
+            add_top_bar = &adw::HeaderBar {
+                // The subject is the heading in the body, so the title stays empty.
+                set_show_title: false,
+
+                pack_start = &gtk::ToggleButton {
+                    set_icon_name: "starred-symbolic",
+                    set_tooltip_text: Some("Star"),
+                    #[watch]
+                    set_sensitive: model.current.is_some(),
+                    #[watch]
+                    set_active: model.current.as_ref().is_some_and(|c| c.starred),
+                    connect_toggled[sender] => move |b| sender.input(Msg::StarToggled(b.is_active())),
+                },
+                pack_start = &gtk::ToggleButton {
+                    set_icon_name: "mail-unread-symbolic",
+                    set_tooltip_text: Some("Mark as unread"),
+                    #[watch]
+                    set_sensitive: model.current.is_some(),
+                    #[watch]
+                    set_active: model.current.as_ref().is_some_and(|c| c.unread),
+                    connect_toggled[sender] => move |b| sender.input(Msg::UnreadToggled(b.is_active())),
+                },
+
+                // TODO: Reply, Labels, Forward, Archive, Spam and Trash need a
+                // writable `MailSource`; the buttons are placeholders for now.
+                pack_end = &gtk::MenuButton {
+                    set_icon_name: "view-more-symbolic",
+                    #[watch]
+                    set_sensitive: model.current.is_some(),
+                    #[wrap(Some)]
+                    set_popover = &gtk::Popover {
+                        #[wrap(Some)]
+                        set_child = &gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            gtk::Button { set_label: "Forward", add_css_class: "flat" },
+                            gtk::Button { set_label: "Archive", add_css_class: "flat" },
+                            gtk::Button { set_label: "Spam", add_css_class: "flat" },
+                            gtk::Button { set_label: "Trash", add_css_class: "flat" },
+                        },
+                    },
+                },
+                pack_end = &gtk::Button {
+                    set_icon_name: "tag-symbolic",
+                    set_tooltip_text: Some("Labels"),
+                    #[watch]
+                    set_sensitive: model.current.is_some(),
+                },
+                pack_end = &gtk::Button {
+                    set_icon_name: "mail-reply-sender-symbolic",
+                    set_tooltip_text: Some("Reply"),
+                    #[watch]
+                    set_sensitive: model.current.is_some(),
+                    connect_clicked => Msg::FocusComposer,
+                },
+            },
+
+            // Pinned under the thread, outside the scrolling area.
+            add_bottom_bar = model.reply.widget(),
+
+            #[wrap(Some)]
+            set_content = &gtk::Stack {
+                #[watch]
+                set_visible_child_name: model.page(),
+
+                add_named[Some("empty")] = &status::empty("mail-read-symbolic", "Select a message", None),
+                add_named[Some("loading")] = &status::loading(),
+                add_named[Some("error")] = &adw::StatusPage {
+                    set_icon_name: Some("dialog-error-symbolic"),
+                    set_title: "Could not open the message",
+                    #[watch]
+                    set_description: Some(model.error()),
+                    #[wrap(Some)]
+                    set_child = &gtk::Button {
+                        set_label: "Try again",
+                        set_halign: gtk::Align::Center,
+                        add_css_class: "pill",
+                        connect_clicked => Msg::Retry,
+                    },
+                },
+                #[name = "scroller"]
+                add_named[Some("message")] = &gtk::ScrolledWindow {
+                    set_hscrollbar_policy: gtk::PolicyType::Never,
+                    #[wrap(Some)]
+                    set_child = &adw::Clamp {
+                        set_maximum_size: 720,
+                        #[name = "content"]
+                        #[wrap(Some)]
+                        set_child = &gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_spacing: 12,
+                            set_margin_all: 18,
+
+                            // The subject is shown once, above the cards.
+                            #[name = "subject"]
+                            gtk::Label {
+                                set_wrap: true,
+                                set_xalign: 0.0,
+                                set_selectable: true,
+                                add_css_class: "title-1",
+                                add_css_class: "accent",
+                            },
+                            #[name = "thread_box"]
+                            gtk::Box {
+                                set_orientation: gtk::Orientation::Vertical,
+                                set_spacing: 8,
+                            },
+                        },
+                    },
+                },
+            },
+        }
+    }
+
+    fn init(source: Self::Init, root: Self::Root, sender: ComponentSender<Self>) -> ComponentParts<Self> {
+        let s = sender.clone();
+        let reply = composer::ReplyBox::new(move |text| s.input(Msg::Send(text)));
+        let model = MessageView {
+            source,
+            account: None,
+            current: None,
+            state: State::Empty,
+            thread: vec![],
+            reply,
+            pending_focus: false,
+        };
+        let widgets = view_output!();
+        model.reply.set_visible(false);
+        ComponentParts { model, widgets }
+    }
+
+    fn update(&mut self, msg: Msg, sender: ComponentSender<Self>, _root: &Self::Root) {
+        self.handle(msg, &sender);
+    }
+
+    fn update_cmd_with_view(
+        &mut self,
+        widgets: &mut Self::Widgets,
+        cmd: Cmd,
+        sender: ComponentSender<Self>,
+        _root: &Self::Root,
+    ) {
+        self.handle_cmd(widgets, cmd, sender);
+    }
+}
