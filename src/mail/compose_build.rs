@@ -1,13 +1,13 @@
 //! `Outgoing` to RFC 5322 bytes. Pure: no network, no clock besides the Date
-//! header lettre stamps. TODO(M4): multipart/alternative with an HTML body and
-//! attachments; for now a message is one text/plain part.
+//! header lettre stamps. A message is one text/plain part, or multipart/alternative
+//! (text then HTML) when an HTML body is set. TODO(M4.5): attachments.
 
 use std::str::FromStr;
 
 use lettre::Address;
 use lettre::address::Envelope;
 use lettre::message::header::ContentType;
-use lettre::message::{Mailbox, Message};
+use lettre::message::{Mailbox, Message, MultiPart};
 
 use super::{MailError, Outgoing};
 
@@ -69,11 +69,14 @@ pub fn build(out: &Outgoing) -> Result<Built, MailError> {
     let rcpts = out.envelope_to().into_iter().map(address).collect::<Result<Vec<_>, _>>()?;
     let envelope = Envelope::new(Some(address(&out.from)?), rcpts).map_err(|_| MailError::Invalid("the recipients are not valid"))?;
 
-    let message = b
-        .envelope(envelope.clone())
-        .header(ContentType::TEXT_PLAIN)
-        .body(out.body.clone())
-        .map_err(|_| MailError::Invalid("the message could not be built"))?;
+    let b = b.envelope(envelope.clone());
+    let built = match out.html.as_deref().filter(|h| !h.trim().is_empty()) {
+        // NOTE: the HTML is trusted to be sanitized by the caller; the text
+        // part is what plain-text readers and search see.
+        Some(html) => b.multipart(MultiPart::alternative_plain_html(out.body.clone(), html.to_string())),
+        None => b.header(ContentType::TEXT_PLAIN).body(out.body.clone()),
+    };
+    let message = built.map_err(|_| MailError::Invalid("the message could not be built"))?;
     Ok(Built { envelope, raw: message.formatted() })
 }
 

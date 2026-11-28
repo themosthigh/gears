@@ -98,3 +98,39 @@ fn a_new_message_without_a_parent_has_no_threading_headers() {
     let (lines, _) = parts(&build(&out).unwrap());
     assert!(header(&lines, "In-Reply-To").is_none() && header(&lines, "References").is_none());
 }
+
+#[test]
+fn html_makes_a_multipart_alternative_with_text_first() {
+    let mut out = sample();
+    out.html = Some("<p>Hello <b>there</b></p>".into());
+    let (lines, body) = parts(&build(&out).unwrap());
+
+    assert!(header(&lines, "Content-Type").unwrap().starts_with("multipart/alternative"));
+    let (plain, html) = (body.find("text/plain").expect("a text part"), body.find("text/html").expect("an html part"));
+    assert!(plain < html, "the text part must come before the HTML part");
+    assert!(body.contains("Hello <b>there</b>") || body.contains("Hello =3Cb"));
+    // Threading headers are the same as in the plain-only path.
+    assert_eq!(header(&lines, "In-Reply-To"), Some("<parent-3@mail.test>"));
+    assert_eq!(header(&lines, "Message-ID"), Some("<gears-1-2@mail.test>"));
+}
+
+#[test]
+fn a_blank_html_body_falls_back_to_plain_text_only() {
+    let mut out = sample();
+    out.html = Some("  \n ".into());
+    let (lines, _) = parts(&build(&out).unwrap());
+    assert!(header(&lines, "Content-Type").unwrap().starts_with("text/plain"));
+}
+
+#[test]
+fn html_cannot_inject_headers_or_bcc() {
+    let evil = generate_sample_addrs(&mut generate_sample_rng(6), 1).remove(0);
+    let mut out = sample();
+    out.html = Some(format!("<p>x</p>\r\nBcc: {evil}\r\n\r\n--boundary\r\nX-Evil: 1"));
+    let built = build(&out).unwrap();
+    let (lines, _) = parts(&built);
+
+    let names: Vec<&str> = lines.iter().filter(|l| !l.starts_with([' ', '\t'])).filter_map(|l| l.split(':').next()).collect();
+    assert!(!names.contains(&"Bcc") && !names.contains(&"X-Evil"), "{names:?}");
+    assert!(built.envelope.to().iter().all(|a| a.to_string() != evil));
+}

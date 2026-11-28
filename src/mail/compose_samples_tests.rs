@@ -50,6 +50,7 @@ pub fn generate_sample_outgoing(rng: &mut StdRng) -> Outgoing {
         bcc: vec![addrs[3].clone()],
         subject,
         body,
+        html: None,
         in_reply_to: Some("parent-3@mail.test".into()),
         references: vec!["parent-1@mail.test".into(), "parent-3@mail.test".into()],
         message_id: "gears-1-2@mail.test".into(),

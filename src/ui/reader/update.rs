@@ -52,7 +52,8 @@ impl MessageView {
                     self.pending_focus = self.current.is_some();
                 }
             }
-            Msg::Send(text, kind) => self.send(text, kind, sender),
+            Msg::Send(html, kind, line) => self.send(html, kind, line, sender),
+            Msg::PopOut(html, kind, line) => self.pop_out(html, kind, line),
             // NOTE: programmatic `set_active` from #[watch] re-enters here with
             // the value the model already has, so only real changes are sent.
             Msg::StarToggled(v) => {
@@ -97,6 +98,7 @@ impl MessageView {
                             restore_scroll(&widgets.scroller, at);
                         }
                         self.thread = m.thread.clone();
+                        self.refresh_reply_context();
                         self.shown = Some(m);
                         self.state = State::Showing;
                     }
@@ -131,6 +133,7 @@ impl MessageView {
                             }
                         }
                         self.reply.reset();
+                        self.refresh_reply_context();
                         scroll_to_end(&widgets.scroller);
                         let _ = sender.output(Out::Toast("Message sent".into()));
                     }

@@ -49,7 +49,10 @@ pub enum Msg {
     /// Flags changed from outside (bulk actions in the list).
     Sync(MessageSummary),
     FocusComposer,
-    Send(String, ReplyKind),
+    /// The draft's sanitized HTML and who it answers.
+    /// Also the recipient line as typed; it is validated again on send.
+    Send(String, ReplyKind, String),
+    PopOut(String, ReplyKind, String),
 }
 
 #[derive(Debug)]

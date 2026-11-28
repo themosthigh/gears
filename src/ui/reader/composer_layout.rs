@@ -1,20 +1,16 @@
 // DUMMY
-//! Pure rules of the reply input: which layout to use and what to hint.
+//! Pure rules of the reply input: who it answers, what to hint, whether the
+//! draft can be sent and how tall the editor may grow.
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Layout {
-    /// One row: attach, text, mode, send.
-    Single,
-    /// Text on top, controls underneath.
-    Multi,
-}
+use crate::compose::line;
 
-/// Visible text that still fits the single row (and so may switch back).
-const SINGLE_FITS: usize = 24;
+/// One row of text, and the tallest the editor grows before it scrolls inside.
+pub const MIN_HEIGHT: i32 = 120;
+pub const MAX_HEIGHT: i32 = 320;
 
-/// An empty (or blank) draft cannot be sent.
-pub fn sendable(text: &str) -> bool {
-    !text.trim().is_empty()
+/// The editor's height for a content height it reported.
+pub fn editor_height(reported: i32) -> i32 {
+    reported.clamp(MIN_HEIGHT, MAX_HEIGHT)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,18 +36,6 @@ impl Mode {
     }
 }
 
-/// `lines` is the number of visual lines (wrapping included).
-// NOTE: leaving Multi needs a short, single-line text. The text view is
-// narrower in the single row, so switching back at any one-line width would
-// re-wrap it and flip the layout back and forth.
-pub fn next_layout(current: Layout, lines: usize, chars: usize) -> Layout {
-    match current {
-        Layout::Single if lines > 1 => Layout::Multi,
-        Layout::Multi if lines <= 1 && chars < SINGLE_FITS => Layout::Single,
-        other => other,
-    }
-}
-
 pub fn placeholder(mode: Mode, recipient: &str) -> String {
     match mode {
         Mode::ReplyAll => "Reply all\u{2026}".into(),
@@ -60,35 +44,79 @@ pub fn placeholder(mode: Mode, recipient: &str) -> String {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+/// What the reply box needs to know about the message it answers. Built by
+/// `send::reply_ctx`; the box never reads the thread itself.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ReplyCtx {
+    /// The account's address; its avatar sits beside the card.
+    pub me: String,
+    /// Editor starting content: a line to type in, then the quoted original.
+    pub draft: String,
+    /// (To, Cc) for each mode.
+    pub reply: (Vec<String>, Vec<String>),
+    pub reply_all: (Vec<String>, Vec<String>),
+}
 
-    #[test]
-    fn grows_when_the_text_wraps_or_breaks() {
-        assert_eq!(next_layout(Layout::Single, 1, 10), Layout::Single);
-        assert_eq!(next_layout(Layout::Single, 2, 10), Layout::Multi);
+impl ReplyCtx {
+    fn pair(&self, mode: Mode) -> &(Vec<String>, Vec<String>) {
+        match mode {
+            Mode::Reply => &self.reply,
+            Mode::ReplyAll => &self.reply_all,
+        }
     }
 
-    #[test]
-    fn shrinks_only_for_short_single_lines() {
-        assert_eq!(next_layout(Layout::Multi, 3, 80), Layout::Multi);
-        assert_eq!(next_layout(Layout::Multi, 1, 60), Layout::Multi);
-        assert_eq!(next_layout(Layout::Multi, 1, 5), Layout::Single);
-        assert_eq!(next_layout(Layout::Multi, 1, 0), Layout::Single);
+    /// The recipient line a mode starts with.
+    pub fn line(&self, mode: Mode) -> String {
+        let (to, cc) = self.pair(mode);
+        line::show(to, cc)
     }
 
-    #[test]
-    fn hints_follow_mode_and_recipient() {
-        assert_eq!(placeholder(Mode::Reply, "Ana Silva"), "Reply to Ana Silva\u{2026}");
-        assert_eq!(placeholder(Mode::Reply, ""), "Reply\u{2026}");
-        assert_eq!(placeholder(Mode::ReplyAll, "Ana"), "Reply all\u{2026}");
-    }
-
-    #[test]
-    fn blank_drafts_are_not_sendable() {
-        assert!(!sendable(""));
-        assert!(!sendable(" \n\t"));
-        assert!(sendable(" hi "));
+    pub fn cc(&self, mode: Mode) -> &[String] {
+        &self.pair(mode).1
     }
 }
+
+/// Why Send is or is not available; the box shows `tip` on the button.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SendState {
+    Ready,
+    ReadOnly,
+    Busy,
+    NoText,
+    BadRecipients,
+    Attachments,
+}
+
+impl SendState {
+    /// First reason that applies, most fundamental first.
+    pub fn of(read_only: bool, busy: bool, has_text: bool, line_ok: bool, attachments: usize) -> Self {
+        match () {
+            _ if read_only => Self::ReadOnly,
+            _ if busy => Self::Busy,
+            _ if !line_ok => Self::BadRecipients,
+            // NOTE: attachments are listed and kept, but the message path does not carry them yet (M4.5).
+            _ if attachments > 0 => Self::Attachments,
+            _ if !has_text => Self::NoText,
+            _ => Self::Ready,
+        }
+    }
+
+    pub fn can_send(self) -> bool {
+        self == Self::Ready
+    }
+
+    pub fn tip(self) -> &'static str {
+        match self {
+            Self::Ready => "Send (Ctrl+Enter)",
+            Self::ReadOnly => crate::ui::components::menu_item::READ_ONLY_TIP,
+            Self::Busy => "Sending\u{2026}",
+            Self::NoText => "Write something to send",
+            Self::BadRecipients => "Fix the recipient addresses first",
+            Self::Attachments => "Sending attachments is not available yet; remove them to send",
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "composer_layout_tests.rs"]
+mod tests;
