@@ -1,0 +1,161 @@
+// DUMMY
+//! Sidebar: smart views, collapsible Folders, bottom account switcher.
+
+mod row;
+mod state;
+
+pub use state::{Cmd, Msg, Out, Sidebar};
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use relm4::adw;
+use relm4::gtk;
+use relm4::adw::prelude::*;
+use relm4::prelude::*;
+
+
+use super::components::account_switcher::AccountSwitcher;
+use super::components::section::Section;
+use super::dialogs::manage_accounts;
+use super::header;
+use crate::mail::MailSource;
+
+#[relm4::component(pub)]
+impl Component for Sidebar {
+    type Init = Arc<dyn MailSource>;
+    type Input = Msg;
+    type Output = Out;
+    type CommandOutput = Cmd;
+
+    view! {
+        adw::ToolbarView {
+            add_top_bar = &adw::HeaderBar {
+                set_show_title: false,
+
+                pack_end = &gtk::MenuButton {
+                    set_icon_name: "open-menu-symbolic",
+                    set_primary: true,
+                    set_menu_model: Some(&header::primary_menu()),
+                },
+
+                // Packed second, so it sits just left of the menu button.
+                pack_end: &model.switcher.root,
+            },
+
+            #[wrap(Some)]
+            set_content = &gtk::ScrolledWindow {
+                set_hscrollbar_policy: gtk::PolicyType::Never,
+
+                #[name = "content"]
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Vertical,
+                    set_spacing: 6,
+                    set_margin_all: 6,
+
+                    #[name = "smart_list"]
+                    gtk::ListBox { add_css_class: "navigation-sidebar" },
+                },
+            },
+        }
+    }
+
+    fn init(source: Self::Init, root: Self::Root, sender: ComponentSender<Self>) -> ComponentParts<Self> {
+        let model = Sidebar {
+            source,
+            accounts: vec![],
+            active: None,
+            folders: vec![],
+            unread: HashMap::new(),
+            selected: "inbox".into(),
+            error: None,
+            folders_section: Section::new("Folders", true),
+            switcher: AccountSwitcher::new(),
+        };
+        let widgets = view_output!();
+
+        widgets.content.append(&model.folders_section.root);
+
+        // Both navigation lists report the clicked view id.
+        for list in [&widgets.smart_list, &model.folders_section.list] {
+            let s = sender.clone();
+            list.connect_row_activated(move |_, r| s.input(Msg::ViewActivated(r.widget_name().into())));
+        }
+        // The switcher closes its own popover before reporting.
+        let s = sender.clone();
+        model.switcher.connect_add(move || s.input(Msg::AddAccount));
+        let s = sender.clone();
+        model.switcher.connect_manage(move || s.input(Msg::ManageAccounts));
+
+        ComponentParts { model, widgets }
+    }
+
+    fn update_with_view(
+        &mut self,
+        widgets: &mut Self::Widgets,
+        msg: Msg,
+        sender: ComponentSender<Self>,
+        root: &Self::Root,
+    ) {
+        match msg {
+            Msg::SetAccounts { accounts, active } => {
+                self.accounts = accounts;
+                self.active = active;
+                self.selected = "inbox".into();
+                self.folders.clear();
+                self.error = None;
+                self.load(&sender);
+            }
+            Msg::ViewActivated(id) => {
+                self.selected = id.clone();
+                let name = self.folders.iter().find(|f| f.id == id).map(|f| f.name.clone());
+                let _ = sender.output(Out::ViewSelected { name: name.unwrap_or_else(|| id.clone()), id });
+            }
+            Msg::AccountActivated(email) => {
+                let acct = self.accounts.iter().find(|a| a.email == email).cloned();
+                if let Some(a) = acct.filter(|a| Some(a) != self.active.as_ref()) {
+                    let _ = sender.output(Out::AccountSwitched(a));
+                }
+            }
+            Msg::AdjustUnread { view, delta } => state::adjust_unread(&mut self.folders, &view, delta),
+            Msg::AddAccount => {
+                let _ = sender.output(Out::AddAccount);
+            }
+            Msg::ManageAccounts => {
+                let (s_switch, s_remove) = (sender.clone(), sender.clone());
+                manage_accounts::show(
+                    root,
+                    &self.accounts,
+                    self.active.as_ref(),
+                    &self.unread,
+                    move |email| s_switch.input(Msg::AccountActivated(email)),
+                    move |acct| s_remove.output_sender().emit(Out::RemoveAccount(acct)),
+                );
+            }
+        }
+        self.update_view(widgets, sender);
+        self.rebuild(widgets);
+    }
+
+    fn update_cmd_with_view(
+        &mut self,
+        widgets: &mut Self::Widgets,
+        cmd: Cmd,
+        sender: ComponentSender<Self>,
+        _root: &Self::Root,
+    ) {
+        match cmd {
+            // A late answer for a previously active account is ignored.
+            Cmd::Folders(email, res) if self.active.as_ref().is_some_and(|a| a.email == email) => match res {
+                Ok(f) => self.folders = f,
+                Err(e) => self.error = Some(e.to_string()),
+            },
+            Cmd::Folders(..) => {}
+            Cmd::Unread(email, n) => {
+                self.unread.insert(email, n);
+            }
+        }
+        self.update_view(widgets, sender);
+        self.rebuild(widgets);
+    }
+}
