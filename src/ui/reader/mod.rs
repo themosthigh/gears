@@ -18,12 +18,15 @@ mod gui_probe_tests;
 mod gui_probe_width_tests;
 mod images_banner;
 mod page;
+mod palette;
+mod quote;
 mod send;
 mod sanitize;
 mod state;
 mod style;
 mod thread;
 mod update;
+mod when;
 mod web_env;
 mod web_setup;
 
@@ -142,32 +145,29 @@ impl Component for MessageView {
                     // The page colour of a list view, so messages read on white
                     // (dark in dark mode) like Gmail.
                     add_css_class: "view",
+                    #[name = "content"]
                     #[wrap(Some)]
-                    set_child = &adw::Clamp {
-                        set_maximum_size: 720,
-                        #[name = "content"]
-                        #[wrap(Some)]
-                        set_child = &gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_spacing: 12,
-                            set_margin_all: 18,
+                    set_child = &gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: 8,
+                        set_margin_vertical: 12,
+                        set_margin_horizontal: 4,
 
-                            // The subject is shown once, above the cards.
-                            #[name = "subject"]
-                            gtk::Label {
-                                set_wrap: true,
-                                // WARN: without WordChar a long subject token sets the pane's minimum width.
-                                set_wrap_mode: gtk::pango::WrapMode::WordChar,
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_selectable: true,
-                                add_css_class: "title-2",
-                            },
-                            #[name = "thread_box"]
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Vertical,
-                                set_spacing: 0,
-                            },
+                        // The subject is shown once, above the cards.
+                        #[name = "subject"]
+                        gtk::Label {
+                            set_wrap: true,
+                            // WARN: without WordChar a long subject token sets the pane's minimum width.
+                            set_wrap_mode: gtk::pango::WrapMode::WordChar,
+                            set_hexpand: true,
+                            set_xalign: 0.0,
+                            set_selectable: true,
+                            add_css_class: "thread-subject",
+                        },
+                        #[name = "thread_box"]
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_spacing: 0,
                         },
                     },
                 },

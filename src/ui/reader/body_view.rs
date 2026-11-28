@@ -14,7 +14,7 @@ use webkit6::{UserContentInjectedFrames, UserContentManager, UserScript, UserScr
 use super::ctx::Ctx;
 use super::page::{self, HEIGHT_HANDLER, WORLD};
 use super::web_env::{self, MsgState};
-use super::{body, images_banner, sanitize, web_setup};
+use super::{body, images_banner, quote, sanitize, web_setup};
 use crate::mail::ThreadMessage;
 
 /// Tallest the view grows. Past this the page scrolls inside the view,
@@ -28,7 +28,10 @@ pub fn build(m: &ThreadMessage, ctx: &Rc<Ctx>) -> gtk::Box {
         return out;
     };
 
-    let clean = sanitize::clean(html);
+    let mut clean = sanitize::clean(html);
+    // NOTE: folding comes after sanitising and only adds our own static
+    // markup (`<details>`), so the page still runs no script and loads nothing new.
+    clean.html = quote::fold_html(&clean.html);
     let allowed = ctx.trusted.borrow().contains(&m.from_addr);
     let state = Rc::new(MsgState {
         ctx: ctx.clone(),

@@ -4,27 +4,7 @@
 use relm4::gtk;
 use relm4::gtk::prelude::*;
 
-
-#[derive(Debug, PartialEq)]
-pub enum Block {
-    Text(String),
-    Quote(String),
-}
-
-/// Splits plain text into paragraphs; paragraphs made of `> ` lines are quotes.
-pub fn blocks(body: &str) -> Vec<Block> {
-    body.split("\n\n")
-        .filter(|p| !p.trim().is_empty())
-        .map(|p| {
-            if p.lines().all(|l| l.starts_with('>')) {
-                let text: Vec<&str> = p.lines().map(|l| l.trim_start_matches('>').trim()).collect();
-                Block::Quote(text.join("\n"))
-            } else {
-                Block::Text(p.trim().to_string())
-            }
-        })
-        .collect()
-}
+use super::quote::{self, Seg};
 
 pub fn text_label(text: &str) -> gtk::Label {
     let l = gtk::Label::new(Some(text));
@@ -39,23 +19,43 @@ pub fn text_label(text: &str) -> gtk::Label {
     l
 }
 
-/// One-line preview of a body: its first text paragraph.
+/// One-line preview of a body: the author's first words, quotes skipped.
 pub fn snippet(body: &str) -> String {
-    blocks(body)
+    quote::segments(body)
         .into_iter()
-        .find_map(|b| match b {
-            Block::Text(t) => Some(t.replace('\n', " ")),
-            Block::Quote(_) => None,
+        .find_map(|s| match s {
+            Seg::Text(t) => Some(t.split_whitespace().collect::<Vec<_>>().join(" ")),
+            _ => None,
         })
         .unwrap_or_default()
 }
 
-/// Appends paragraphs and quote blocks of `body` to `into`.
+/// The quoted text of a plain-text message behind a "•••" chip that reveals it.
+fn folded(text: &str) -> gtk::Box {
+    let q = text_label(text);
+    q.add_css_class("quote-block");
+    let reveal = gtk::Revealer::new();
+    reveal.set_child(Some(&q));
+
+    let chip = gtk::ToggleButton::with_label("\u{2022}\u{2022}\u{2022}");
+    chip.add_css_class("fold-chip");
+    chip.set_halign(gtk::Align::Start);
+    chip.set_tooltip_text(Some("Show trimmed content"));
+    chip.bind_property("active", &reveal, "reveal-child").sync_create().build();
+
+    let out = gtk::Box::new(gtk::Orientation::Vertical, 4);
+    out.append(&chip);
+    out.append(&reveal);
+    out
+}
+
+/// Appends the paragraphs of `body` to `into`; quoted history sits behind a chip.
 pub fn append_body(into: &gtk::Box, body: &str) {
-    for block in blocks(body) {
-        match block {
-            Block::Text(t) => into.append(&text_label(&t)),
-            Block::Quote(t) => {
+    for seg in quote::segments(body) {
+        match seg {
+            Seg::Text(t) => into.append(&text_label(&t)),
+            Seg::Folded(t) => into.append(&folded(&t)),
+            Seg::Quote(t) => {
                 let q = text_label(&t);
                 q.add_css_class("quote-block");
                 into.append(&q);
@@ -66,23 +66,19 @@ pub fn append_body(into: &gtk::Box, body: &str) {
 
 #[cfg(test)]
 mod tests {
+    use fake::Fake;
+    use fake::faker::lorem::en::Sentence;
+
     use super::*;
 
     #[test]
     fn snippet_is_the_first_text_paragraph() {
-        assert_eq!(snippet("> quoted\n\nHello\nthere\n\nBye"), "Hello there");
+        let (hi, bye): (String, String) = (Sentence(2..4).fake(), Sentence(2..4).fake());
+        assert_eq!(snippet(&format!("> quoted\n\n{hi}\n{bye}")), format!("{hi} {bye}"));
     }
 
     #[test]
-    fn quotes_are_split_from_text() {
-        let b = blocks("Hi\n\n> old line\n> second\n\nBye");
-        assert_eq!(
-            b,
-            vec![
-                Block::Text("Hi".into()),
-                Block::Quote("old line\nsecond".into()),
-                Block::Text("Bye".into()),
-            ]
-        );
+    fn snippet_skips_the_attribution_and_quote() {
+        assert_eq!(snippet("On Mon, Nov 3, 2025 at 10:15 AM Ana <a@x.io> wrote:\n> old"), "");
     }
 }

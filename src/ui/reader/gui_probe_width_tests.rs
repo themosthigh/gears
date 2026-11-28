@@ -8,7 +8,6 @@ use std::time::{Duration, Instant};
 
 use fake::Fake;
 use fake::faker::lorem::en::Word;
-use relm4::adw;
 use relm4::gtk;
 use relm4::gtk::prelude::*;
 
@@ -56,16 +55,13 @@ fn min_width_of(m: &ThreadMessage) -> i32 {
 
     let cards = gtk::Box::new(gtk::Orientation::Vertical, 0);
     cards.append(&card::build(m, Vis::Expanded, &ctx));
-    let content = gtk::Box::new(gtk::Orientation::Vertical, 12);
-    content.set_margin_start(18);
-    content.set_margin_end(18);
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    content.set_margin_start(4);
+    content.set_margin_end(4);
     content.append(&cards);
-    let clamp = adw::Clamp::new();
-    clamp.set_maximum_size(720);
-    clamp.set_child(Some(&content));
     let scroller = gtk::ScrolledWindow::new();
     scroller.set_hscrollbar_policy(gtk::PolicyType::Never);
-    scroller.set_child(Some(&clamp));
+    scroller.set_child(Some(&content));
 
     let win = gtk::Window::new();
     win.set_child(Some(&scroller));

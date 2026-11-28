@@ -156,7 +156,7 @@ fn gui_probe_flat_cards_parse_and_toggle() {
     let provider = gtk::CssProvider::new();
     let e = errors.clone();
     provider.connect_parsing_error(move |_, _, err| e.borrow_mut().push(err.to_string()));
-    provider.load_from_string(super::style::CSS);
+    provider.load_from_string(&super::style::css());
     println!("PROBE css errors = {:?}", errors.borrow());
     assert!(errors.borrow().is_empty());
 
@@ -175,14 +175,20 @@ fn gui_probe_flat_cards_parse_and_toggle() {
     win.present();
     pump(Duration::from_secs(2));
 
-    // The newest is open (one web view), the others folded (none).
+    // Nothing opens by itself: no web view anywhere.
     let views = |c: &gtk::Box| find_view(c.upcast_ref()).is_some();
-    assert_eq!(cards.iter().map(views).collect::<Vec<_>>(), [false, false, true]);
+    assert_eq!(cards.iter().map(views).collect::<Vec<_>>(), [false, false, false]);
 
-    // Folding the open one drops its web view; the click handler is on the header row.
-    let head = cards[2].first_child().expect("header row");
-    let click = head.observe_controllers().item(0).and_downcast::<gtk::GestureClick>().expect("click");
-    click.emit_by_name::<()>("released", &[&1i32, &0f64, &0f64]);
-    pump(Duration::from_millis(300));
+    // The head row is the click target; opening builds the web view, folding drops it.
+    let toggle = |c: &gtk::Box| {
+        let head = c.first_child().expect("header row");
+        let controllers = head.observe_controllers();
+        let click = (0..controllers.n_items()).find_map(|i| controllers.item(i).and_downcast::<gtk::GestureClick>()).expect("click");
+        click.emit_by_name::<()>("released", &[&1i32, &0f64, &0f64]);
+        pump(Duration::from_millis(300));
+    };
+    toggle(&cards[2]);
+    assert!(views(&cards[2]), "opening the message did not build its web view");
+    toggle(&cards[2]);
     assert!(!views(&cards[2]), "the web view outlived its message being folded");
 }
