@@ -72,6 +72,18 @@ pub mod account {
     pub const APP: &str = super::folder::SENT;
 }
 
+/// Attachment chips, by kind of file.
+pub mod attachment {
+    pub const SAVE: &str = "document-save-symbolic";
+    pub const IMAGE: &str = "image-x-generic-symbolic";
+    pub const AUDIO: &str = "audio-x-generic-symbolic";
+    pub const VIDEO: &str = "video-x-generic-symbolic";
+    pub const ARCHIVE: &str = "package-x-generic-symbolic";
+    pub const DOCUMENT: &str = "x-office-document-symbolic";
+    /// Anything else.
+    pub const FILE: &str = "text-x-generic-symbolic";
+}
+
 /// Status pages and banners.
 pub mod status {
     pub const ERROR: &str = "dialog-error-symbolic";
@@ -114,6 +126,13 @@ pub const ALL: &[&str] = &[
     account::ACCOUNTS,
     account::ADD,
     account::ACTIVE,
+    attachment::SAVE,
+    attachment::IMAGE,
+    attachment::AUDIO,
+    attachment::VIDEO,
+    attachment::ARCHIVE,
+    attachment::DOCUMENT,
+    attachment::FILE,
     status::ERROR,
     status::WARNING,
 ];

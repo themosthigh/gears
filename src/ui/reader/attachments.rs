@@ -10,6 +10,7 @@ use relm4::gtk::{gio, prelude::*};
 use super::attachment_files::{icon_for, safe_name, write_temp};
 use super::ctx::Ctx;
 use crate::mail::{Attachment, ThreadMessage};
+use crate::ui::icons;
 
 /// Chips for the downloadable files of `m`; inline images are not listed.
 pub fn row(m: &ThreadMessage, ctx: &Rc<Ctx>) -> Option<gtk::FlowBox> {
@@ -50,7 +51,7 @@ fn chip(msg_id: &str, a: &Attachment, ctx: &Rc<Ctx>) -> gtk::Box {
     open.add_css_class("attachment-chip");
     open.set_tooltip_text(Some("Open"));
 
-    let save = gtk::Button::from_icon_name("document-save-symbolic");
+    let save = gtk::Button::from_icon_name(icons::attachment::SAVE);
     save.add_css_class("flat");
     save.set_tooltip_text(Some("Save as…"));
     save.set_valign(gtk::Align::Center);

@@ -7,6 +7,7 @@ use relm4::RelmWidgetExt;
 
 use crate::mail::ThreadMessage;
 use crate::ui::components::avatar;
+use crate::ui::icons;
 
 /// Left edge of the body: header padding (10) + avatar (32) + gap (10), so
 /// text lines up under the sender's name.
@@ -54,7 +55,7 @@ pub fn build(m: &ThreadMessage) -> Header {
     let sub = dim("");
     sub.set_hexpand(true);
     let arrow = gtk::ToggleButton::new();
-    arrow.set_icon_name("pan-down-symbolic");
+    arrow.set_icon_name(icons::chrome::CHEVRON_OPEN);
     arrow.add_css_class("flat");
     arrow.add_css_class("circular");
     arrow.set_valign(gtk::Align::Center);

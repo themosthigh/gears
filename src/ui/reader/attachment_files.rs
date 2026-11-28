@@ -5,16 +5,18 @@ use std::fs;
 use std::io;
 use std::path::PathBuf;
 
+use crate::ui::icons;
+
 /// Symbolic icon for a MIME type.
 pub fn icon_for(mime: &str) -> &'static str {
     let (kind, sub) = mime.split_once('/').unwrap_or((mime, ""));
     match kind {
-        "image" => "image-x-generic-symbolic",
-        "audio" => "audio-x-generic-symbolic",
-        "video" => "video-x-generic-symbolic",
-        _ if sub.contains("zip") || sub.contains("tar") || sub.contains("compressed") => "package-x-generic-symbolic",
-        _ if sub.contains("pdf") || sub.contains("word") || sub.contains("opendocument") || kind == "text" => "x-office-document-symbolic",
-        _ => "text-x-generic-symbolic",
+        "image" => icons::attachment::IMAGE,
+        "audio" => icons::attachment::AUDIO,
+        "video" => icons::attachment::VIDEO,
+        _ if sub.contains("zip") || sub.contains("tar") || sub.contains("compressed") => icons::attachment::ARCHIVE,
+        _ if sub.contains("pdf") || sub.contains("word") || sub.contains("opendocument") || kind == "text" => icons::attachment::DOCUMENT,
+        _ => icons::attachment::FILE,
     }
 }
 
@@ -74,10 +76,10 @@ mod tests {
 
     #[test]
     fn icons_follow_the_kind() {
-        assert_eq!(icon_for("image/png"), "image-x-generic-symbolic");
-        assert_eq!(icon_for("application/pdf"), "x-office-document-symbolic");
-        assert_eq!(icon_for("application/zip"), "package-x-generic-symbolic");
-        assert_eq!(icon_for("application/octet-stream"), "text-x-generic-symbolic");
+        assert_eq!(icon_for("image/png"), icons::attachment::IMAGE);
+        assert_eq!(icon_for("application/pdf"), icons::attachment::DOCUMENT);
+        assert_eq!(icon_for("application/zip"), icons::attachment::ARCHIVE);
+        assert_eq!(icon_for("application/octet-stream"), icons::attachment::FILE);
     }
 
     #[test]
