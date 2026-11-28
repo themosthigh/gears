@@ -32,6 +32,14 @@
             nil
             # libs
             libiconv
+            # GTK4 / libadwaita UI (relm4)
+            gtk4
+            libadwaita
+            glib
+            # keyring (Secret Service over D-Bus) on Linux
+          ] ++ pkgs.lib.optionals pkgs.stdenv.isLinux [
+            libsecret
+            dbus
           ];
           nativeBuildInputs = with pkgs; [
             pkg-config
