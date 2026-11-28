@@ -1,3 +1,4 @@
+mod compose;
 mod auth;
 mod cache;
 mod mail;
