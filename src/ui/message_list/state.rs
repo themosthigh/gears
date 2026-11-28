@@ -8,15 +8,15 @@ use std::sync::Arc;
 
 use relm4::prelude::*;
 
-use super::actions::{self, Act, Undo};
-use super::filter::{self, Filter, FilterSwitcher};
+use super::actions::{Act, Undo};
+use super::filter::FilterSwitcher;
 use super::footer::Footer;
 use super::paging::Pager;
 use super::row::RowHandle;
 use super::selection::{SelectKind, Selection};
 use super::toolbar::SelectionToolbar;
 use crate::auth::Account;
-use crate::mail::{BulkAction, Folder, MailSource, MessageSummary, Page};
+use crate::mail::{BulkAction, Filter, Folder, MailSource, MessageSummary, Page};
 
 pub(super) enum Load {
     Loading,
@@ -42,7 +42,16 @@ pub struct MessageList {
     /// Every row loaded so far, in source order. Filters apply on top.
     pub(super) all: Vec<MessageSummary>,
     pub(super) filter: Filter,
+    /// What the search box holds right now.
     pub(super) query: String,
+    /// The search text the loaded rows were asked for (server side filters).
+    pub(super) applied_text: String,
+    /// Counts typing bursts; only the last one of a burst runs its search.
+    pub(super) search_seq: u64,
+    /// The source can never write: write actions are disabled.
+    pub(super) read_only: bool,
+    /// The source applies `filter` and the search text itself.
+    pub(super) server_filters: bool,
     pub(super) search_open: bool,
     /// The message open in the reader.
     pub(super) selected: Option<String>,
@@ -120,65 +129,9 @@ pub enum Out {
 pub enum Cmd {
     Page(u64, anyhow::Result<Page<MessageSummary>>),
     Folders(String, anyhow::Result<Vec<Folder>>),
+    /// The search box rested for the debounce time; carries its burst number.
+    SearchDue(u64),
     Applied(u64, anyhow::Result<()>),
     /// Result of the best-effort server side undo.
     Reverted(anyhow::Result<()>),
-}
-
-impl MessageList {
-    pub(super) fn visible(&self) -> Vec<MessageSummary> {
-        filter::apply(&self.all, self.filter, &self.query)
-    }
-
-    pub(super) fn page(&self) -> &'static str {
-        match &self.load {
-            Load::Loading => "loading",
-            Load::Failed(_) => "error",
-            // More pages may still bring matches, so keep the list (and its footer).
-            Load::Ready if self.visible().is_empty() && self.pager.done() => "empty",
-            Load::Ready => "list",
-        }
-    }
-
-    pub(super) fn error(&self) -> &str {
-        match &self.load {
-            Load::Failed(e) => e,
-            _ => "",
-        }
-    }
-
-    /// Back to the first page, dropping rows, selection and pending undos.
-    pub(super) fn reset(&mut self, sender: &ComponentSender<Self>) {
-        self.selection.clear();
-        self.all.clear();
-        self.ops.clear();
-        self.load = Load::Loading;
-        self.dirty = true;
-        self.pager.reset();
-        self.load_more(sender, false);
-    }
-
-    pub(super) fn update_all(&mut self, id: &str, f: impl FnOnce(&mut MessageSummary)) {
-        if let Some(m) = self.all.iter_mut().find(|m| m.id == id) {
-            f(m);
-            self.dirty = true;
-        }
-    }
-
-    /// Selected rows (visible ones), for availability checks.
-    pub(super) fn rows_of<'a>(&'a self, ids: &[String]) -> Vec<&'a MessageSummary> {
-        self.all.iter().filter(|m| ids.contains(&m.id)).collect()
-    }
-
-    pub(super) fn selected_rows(&self) -> Vec<&MessageSummary> {
-        self.all.iter().filter(|m| self.selection.contains(&m.id)).collect()
-    }
-
-    pub(super) fn selected_ids(&self) -> Vec<String> {
-        self.selection.ordered(&self.visible())
-    }
-
-    pub(super) fn resolve(&self, act: &Act, ids: &[String]) -> BulkAction {
-        actions::resolve(act, &self.view, &self.rows_of(ids))
-    }
 }

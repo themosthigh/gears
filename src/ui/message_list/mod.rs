@@ -7,16 +7,18 @@ mod context_menu;
 mod filter;
 mod menu_popover;
 mod footer;
+mod helpers;
 mod paging;
 mod reconcile;
 mod row;
+mod row_actions;
+mod search;
 mod selection;
 mod state;
 mod toolbar;
 mod update;
 mod wiring;
 
-use std::rc::Rc;
 use std::sync::Arc;
 
 use relm4::adw;
@@ -26,8 +28,8 @@ use relm4::prelude::*;
 
 use super::components::status;
 use crate::mail::MailSource;
-use filter::{Filter, FilterSwitcher};
-use state::{Cmd, Load};
+use filter::FilterSwitcher;
+use state::Cmd;
 
 pub use state::{MessageList, Msg, Out};
 
@@ -137,32 +139,9 @@ impl Component for MessageList {
 
     fn init(source: Self::Init, root: Self::Root, sender: ComponentSender<Self>) -> ComponentParts<Self> {
         let switcher = FilterSwitcher::builder().launch(()).forward(sender.input_sender(), Msg::FilterChanged);
-
-        let model = MessageList {
-            source,
-            account: None,
-            view: "inbox".into(),
-            view_name: "Inbox".into(),
-            all: vec![],
-            filter: Filter::All,
-            query: String::new(),
-            search_open: false,
-            selected: None,
-            selection: Default::default(),
-            selecting: Rc::default(),
-            folders: vec![],
-            load: Load::Loading,
-            pager: Default::default(),
-            ops: Default::default(),
-            next_op: 0,
-            days: Rc::default(),
-            rows: vec![],
-            dirty: false,
-            switcher,
-            toolbar: toolbar::SelectionToolbar::new(&sender),
-            footer: footer::Footer::new(&sender),
-        };
+        let model = MessageList::new(source, switcher, &sender);
         let widgets = view_output!();
+        model.toolbar.set_read_only(model.read_only);
         widgets.holder.append(model.footer.widget());
 
         wiring::date_headers(&widgets.list_box, model.days.clone());

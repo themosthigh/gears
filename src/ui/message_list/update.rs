@@ -7,7 +7,7 @@ use relm4::prelude::*;
 
 use super::selection::{SelectKind, Tri};
 use super::state::{Cmd, MessageList, Msg, Out};
-use super::{context_menu, MessageListWidgets};
+use super::MessageListWidgets;
 
 impl MessageList {
     pub(super) fn handle(
@@ -23,6 +23,8 @@ impl MessageList {
                 self.view = view;
                 self.view_name = name;
                 self.query.clear();
+                self.applied_text.clear();
+                self.search_seq += 1;
                 self.search_open = false;
                 self.selected = None;
                 w.search.set_text("");
@@ -45,6 +47,7 @@ impl MessageList {
                     w.search.set_text("");
                     self.query.clear();
                     self.dirty = true;
+                    self.search_closed(sender);
                 }
             }
             Msg::OpenSearch if self.selection.is_empty() => {
@@ -55,17 +58,8 @@ impl MessageList {
             Msg::ToggleSidebar => {
                 let _ = sender.output(Out::ToggleSidebar);
             }
-            Msg::SearchChanged(q) => {
-                self.query = q;
-                // Selected rows the search hides are dropped.
-                self.selection.retain_visible(&self.visible());
-                self.dirty = true;
-            }
-            Msg::FilterChanged(f) => {
-                self.filter = f;
-                self.selection.clear();
-                self.dirty = true;
-            }
+            Msg::SearchChanged(q) => self.search_changed(q, sender),
+            Msg::FilterChanged(f) => self.filter_changed(f, sender),
             Msg::Activated(id) => self.activate(&id, sender),
             Msg::ReplyTo(id) => {
                 self.activate(&id, sender);
@@ -148,9 +142,10 @@ impl MessageList {
                     self.dirty = true;
                 }
             }
+            Cmd::SearchDue(seq) => self.search_due(seq, sender),
             Cmd::Applied(op, res) => {
                 if let Err(e) = res {
-                    self.roll_back(op, &e.to_string(), sender);
+                    self.roll_back(op, &e, sender);
                 }
             }
             Cmd::Reverted(res) => {
@@ -160,39 +155,5 @@ impl MessageList {
             }
         }
         self.selecting.set(!self.selection.is_empty());
-    }
-
-    /// Opens a message in the reader; it counts as read.
-    fn activate(&mut self, id: &str, sender: &ComponentSender<Self>) {
-        self.selected = Some(id.to_string());
-        if self.all.iter().any(|m| m.id == id && m.unread) {
-            self.unread_delta(-1, sender);
-        }
-        // TODO: persist the read flag through `MailSource::apply`.
-        self.update_all(id, |m| m.unread = false);
-        if let Some(m) = self.all.iter().find(|m| m.id == id) {
-            let _ = sender.output(Out::Selected(m.clone()));
-        }
-    }
-
-    fn open_menu(&mut self, id: &str, at: (f64, f64), touch: bool, sender: &ComponentSender<Self>) {
-        // Long press on a fresh row starts selection mode, like Gmail mobile.
-        if touch && self.selection.is_empty() {
-            self.selection.toggle(id);
-            self.dirty = true;
-            return;
-        }
-
-        let Some(row) = self.rows.iter().find(|r| r.id == id).map(|r| r.row.clone()) else { return };
-        let ids = context_menu::targets(&self.selected_ids(), id);
-        let av = super::actions::available(&self.view, &self.rows_of(&ids));
-
-        let moves = super::actions::move_targets(&self.folders, &self.view);
-        let list = context_menu::entries(&av, ids.len(), self.selection.contains(id), !moves.is_empty());
-        context_menu::show(&row, at, &list, &moves, id, &ids, sender);
-    }
-
-    pub(super) fn unread_delta(&self, delta: i32, sender: &ComponentSender<Self>) {
-        let _ = sender.output(Out::UnreadDelta { view: self.view.clone(), delta });
     }
 }

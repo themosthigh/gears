@@ -7,7 +7,7 @@ use relm4::prelude::*;
 use super::actions::{self, Act};
 use super::state::{Cmd, MessageList, Msg, Op, Out};
 use crate::ui::dialogs::delete_forever::confirm as confirm_delete;
-use crate::mail::BulkAction;
+use crate::mail::{BulkAction, MailError};
 
 impl MessageList {
     /// Resolves `act` for `ids` and runs it, asking first when destructive.
@@ -87,8 +87,14 @@ impl MessageList {
         sender.oneshot_command(async move { Cmd::Reverted(source.apply(&acct, &ids, &inverse).await) });
     }
 
-    pub(super) fn roll_back(&mut self, op: u64, error: &str, sender: &ComponentSender<Self>) {
+    pub(super) fn roll_back(&mut self, op: u64, error: &anyhow::Error, sender: &ComponentSender<Self>) {
         self.take_back(op, sender);
-        let _ = sender.output(Out::Toast { text: format!("Couldn't apply the change: {error}"), undo: None });
+        // A read-only source explains itself; it is not a failure to report.
+        let text = if MailError::is_read_only(error) {
+            error.to_string()
+        } else {
+            format!("Couldn't apply the change: {error}")
+        };
+        let _ = sender.output(Out::Toast { text, undo: None });
     }
 }

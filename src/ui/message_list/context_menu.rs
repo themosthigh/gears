@@ -33,6 +33,16 @@ pub enum Entry {
     SelectAll,
 }
 
+impl Entry {
+    /// Changes mail, so it cannot work on a read-only source.
+    pub fn is_write(&self) -> bool {
+        matches!(
+            self,
+            Entry::Read | Entry::Unread | Entry::Star(_) | Entry::Archive | Entry::Spam | Entry::NotSpam | Entry::MoveTo | Entry::Delete(_)
+        )
+    }
+}
+
 /// Gmail's rule: a row inside the selection acts on all of it, any other row
 /// acts alone and leaves the selection untouched.
 pub fn targets(selected: &[String], row: &str) -> Vec<String> {

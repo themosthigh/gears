@@ -120,13 +120,14 @@ impl MessageList {
         let Some(acct) = self.account.clone() else { return };
         let Some((epoch, req)) = self.pager.request(auto) else { return };
 
-        let (view, source) = (self.view.clone(), self.source.clone());
-        sender.oneshot_command(async move { Cmd::Page(epoch, source.messages(&acct, &view, req).await) });
+        let (view, source, query) = (self.view.clone(), self.source.clone(), self.source_query());
+        sender.oneshot_command(async move { Cmd::Page(epoch, source.messages(&acct, &view, req, query).await) });
     }
 
-    /// NOTE: search and filters only see loaded rows until the IMAP source
-    /// supports server-side search. A filter that leaves nothing visible keeps
-    /// paging (up to [`MAX_AUTO_PAGES`]) so the list can still fill up.
+    /// NOTE: with server side filters (IMAP) every page is already filtered
+    /// and searched over the whole mailbox. Otherwise only loaded rows are
+    /// filtered locally, so a filter that leaves nothing visible keeps paging
+    /// (up to [`MAX_AUTO_PAGES`]) to let the list fill up.
     pub(super) fn auto_fill(&mut self, sender: &ComponentSender<Self>) {
         if matches!(self.load, Load::Ready) && self.visible().is_empty() {
             self.load_more(sender, true);

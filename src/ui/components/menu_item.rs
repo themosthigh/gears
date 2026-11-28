@@ -36,3 +36,12 @@ pub fn relabel(b: &gtk::Button, icon: &str, label: &str) {
         l.set_label(label);
     }
 }
+
+/// Tooltip of everything a read-only source cannot do.
+pub const READ_ONLY_TIP: &str = "Read-only for now";
+
+/// Greys out a write action of a read-only source and says why.
+pub fn lock(w: &impl IsA<gtk::Widget>) {
+    w.set_sensitive(false);
+    w.set_tooltip_text(Some(READ_ONLY_TIP));
+}

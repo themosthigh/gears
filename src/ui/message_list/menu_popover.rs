@@ -10,7 +10,7 @@ use relm4::RelmWidgetExt;
 use super::actions::Act;
 use super::context_menu::Entry;
 use super::state::{MessageList, Msg};
-use crate::ui::components::menu_item::item;
+use crate::ui::components::menu_item::{item, lock};
 
 fn label_of(e: &Entry) -> (&'static str, &'static str, Option<&'static str>) {
     match e {
@@ -51,16 +51,27 @@ fn message(e: &Entry, row: &str, ids: &[String]) -> Option<Msg> {
     })
 }
 
+/// What the menu acts on.
+pub struct MenuCtx<'a> {
+    /// The row the menu was opened on.
+    pub row_id: &'a str,
+    /// Rows a click acts on (the selection, or just that row).
+    pub ids: &'a [String],
+    /// Write entries are disabled.
+    pub read_only: bool,
+}
+
 /// Opens the menu on `row` at (`x`, `y`).
 pub fn show(
     row: &gtk::ListBoxRow,
     (x, y): (f64, f64),
     list: &[Entry],
     moves: &[(String, String)],
-    row_id: &str,
-    ids: &[String],
+    ctx: &MenuCtx,
     sender: &ComponentSender<MessageList>,
 ) {
+    let MenuCtx { row_id, ids, read_only } = ctx;
+    let read_only = *read_only;
     let pop = gtk::Popover::new();
     pop.set_parent(row);
     pop.set_has_arrow(false);
@@ -84,6 +95,9 @@ pub fn show(
             Entry::MoveTo => {
                 let (icon, text, _) = label_of(e);
                 let b = item(icon, &format!("{text}  \u{25b8}"), None);
+                if read_only {
+                    lock(&b);
+                }
                 let st = stack.clone();
                 b.connect_clicked(move |_| st.set_visible_child_name("move"));
                 main.append(&b);
@@ -91,6 +105,9 @@ pub fn show(
             _ => {
                 let (icon, text, accel) = label_of(e);
                 let b = item(icon, text, accel);
+                if read_only && e.is_write() {
+                    lock(&b);
+                }
                 if let Some(msg) = message(e, row_id, ids) {
                     let (s, p) = (sender.clone(), pop.clone());
                     let msg = std::cell::RefCell::new(Some(msg));

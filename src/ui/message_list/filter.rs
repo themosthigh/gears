@@ -1,20 +1,16 @@
 // DUMMY
-//! The All / Unread / Starred switcher and the pure filtering behind it.
+//! The All / Unread / Starred switcher and the local filtering behind it.
+//!
+//! NOTE: local filtering only runs for sources without server side filters
+//! (`MailSource::server_side_filters`); the others get the `Filter` and the
+//! search text in their `MailQuery`.
 
 use relm4::gtk;
 use relm4::gtk::prelude::*;
 use relm4::RelmWidgetExt;
 use relm4::prelude::*;
 
-use crate::mail::MessageSummary;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Filter {
-    #[default]
-    All,
-    Unread,
-    Starred,
-}
+use crate::mail::{Filter, MessageSummary};
 
 /// Case-insensitive match on sender, subject and snippet. An empty query
 /// matches everything.

@@ -50,3 +50,14 @@ fn entries_follow_the_folder() {
     assert!(list("trash", 1, false).contains(&Entry::Delete(true)));
     assert!(list("inbox", 1, false).contains(&Entry::Delete(false)));
 }
+
+#[test]
+fn read_only_sources_keep_the_non_writing_entries() {
+    let writes: Vec<Entry> = list("inbox", 1, false).into_iter().filter(Entry::is_write).collect();
+    assert!(writes.contains(&Entry::Archive) && writes.contains(&Entry::Delete(false)));
+    assert!(writes.contains(&Entry::Read) || writes.contains(&Entry::Unread));
+
+    for keep in [Entry::Open, Entry::Reply, Entry::Select(true), Entry::SelectAll, Entry::Separator, Entry::Heading(2)] {
+        assert!(!keep.is_write(), "{keep:?} must stay usable");
+    }
+}
