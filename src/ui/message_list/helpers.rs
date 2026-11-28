@@ -21,7 +21,9 @@ impl MessageList {
         sender: &ComponentSender<Self>,
     ) -> Self {
         MessageList {
-            read_only: source.read_only(),
+            // NOTE: gated on capabilities, so a source that only does flags still works.
+            read_only: !source.capabilities().move_,
+            flags: source.capabilities().flags,
             server_filters: source.server_side_filters(),
             source,
             account: None,

@@ -44,7 +44,10 @@ mod snippets;
 mod index;
 mod background;
 mod sync_steps;
+mod write_through;
 
+#[cfg(test)]
+mod write_through_tests;
 #[cfg(test)]
 mod evict_tests;
 #[cfg(test)]

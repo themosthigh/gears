@@ -17,7 +17,7 @@ mod sync;
 mod trusted_senders;
 
 #[cfg(test)]
-mod readonly_tests;
+mod write_isolation_tests;
 
 pub use error::MailError;
 pub use imap::ImapSource;
@@ -27,6 +27,6 @@ pub(crate) use ids::{message_id, split_id};
 pub use remote_image::{Image as RemoteImage, fetch as fetch_remote_image};
 pub use model::{Attachment, BulkAction, Filter, Folder, MailQuery, Message, MessageSummary, Page, PageRequest, ThreadMessage};
 pub use sample::SampleSource;
-pub use source::{MailSource, SMART_VIEWS};
+pub use source::{Caps, MailSource, SMART_VIEWS};
 pub use sync::{Change, FlagSets, MailboxSync, Member, POLL_INTERVAL, RemoteBox, RemoteRow};
 pub use trusted_senders::TrustedSenders;

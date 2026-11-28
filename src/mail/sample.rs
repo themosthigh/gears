@@ -114,6 +114,10 @@ impl MailSource for SampleSource {
         Some(sample_live::ticks(acct.clone(), sample_live::LIVE_PERIOD))
     }
 
+    fn capabilities(&self) -> super::Caps {
+        super::Caps::FULL
+    }
+
     async fn apply(&self, _acct: &Account, _ids: &[String], _action: &BulkAction) -> anyhow::Result<()> {
         // NOTE: the sample mailbox is read-only; the UI keeps the change locally.
         Ok(())

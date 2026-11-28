@@ -43,6 +43,13 @@ impl Entry {
     }
 }
 
+impl Entry {
+    /// Changes only a flag, which a source may keep even when it cannot move mail.
+    pub fn is_flag(&self) -> bool {
+        matches!(self, Entry::Read | Entry::Unread | Entry::Star(_))
+    }
+}
+
 /// Gmail's rule: a row inside the selection acts on all of it, any other row
 /// acts alone and leaves the selection untouched.
 pub fn targets(selected: &[String], row: &str) -> Vec<String> {

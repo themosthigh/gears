@@ -1,13 +1,14 @@
 // DUMMY
-//! Read-only Gmail over IMAP (imap.gmail.com:993, XOAUTH2).
+//! Gmail over IMAP (imap.gmail.com:993, XOAUTH2).
 //!
 //! NOTE: Gmail's own saved "filters" (rules) live in the Gmail API settings,
 //! not in IMAP, so they cannot be read here; the list filters and search of
 //! the UI are evaluated by the server with plain IMAP and `X-GM-RAW`.
 //!
-//! Layering: `transport` connects, `session` is the read-only wrapper (the
-//! only way to the server), `pool` keeps one session per account, `listing`
-//! and `reading` are the operations, the rest is pure and unit-tested.
+//! Layering: `transport` connects, `session` is the wrapper (the only way to
+//! the server), `pool` keeps one session per account, `listing` and `reading`
+//! are the read operations, `write` is the only place that changes mail (so
+//! far: flags), the rest is pure and unit-tested.
 
 mod body;
 mod cache;
@@ -29,6 +30,7 @@ mod threads;
 mod transport;
 mod watch;
 mod watch_state;
+mod write;
 
 #[cfg(test)]
 mod fixtures;
@@ -39,7 +41,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use futures::FutureExt;
 
-use super::{BulkAction, Folder, MailError, MailQuery, MailSource, Message, MessageSummary, Page, PageRequest, ThreadMessage};
+use super::{BulkAction, Caps, Folder, MailError, MailQuery, MailSource, Message, MessageSummary, Page, PageRequest, ThreadMessage};
 use crate::auth::Account;
 pub(crate) use dates::list_parts;
 use cache::UidCache;
@@ -51,6 +53,8 @@ pub struct ImapSource {
     pool: Pool,
     // NOTE: shared, because the operations handed to the pool must own what they use.
     cache: Arc<UidCache>,
+    /// Sessions that SELECT and STORE; apart from `pool`, whose sessions only EXAMINE.
+    writes: Pool,
     /// IDLE connections of the live watchers; separate from the pool.
     idlers: watch::Idlers,
 }
@@ -112,16 +116,23 @@ impl MailSource for ImapSource {
         Ok(res.await?)
     }
 
-    async fn apply(&self, _: &Account, _: &[String], _: &BulkAction) -> anyhow::Result<()> {
-        Err(MailError::ReadOnly.into())
+    async fn apply(&self, acct: &Account, ids: &[String], action: &BulkAction) -> anyhow::Result<()> {
+        // Anything but a flag change is `Unsupported` for now.
+        let steps = write::plan(ids, action)?;
+        let res = self.writes.with(acct, |c| {
+            let steps = steps.clone();
+            async move { write::run_flags(c.session, &steps).await }.boxed()
+        });
+        Ok(res.await?)
     }
 
     async fn send(&self, _: &Account, _: &str, _: &str) -> anyhow::Result<ThreadMessage> {
         Err(MailError::ReadOnly.into())
     }
 
-    fn read_only(&self) -> bool {
-        true
+    fn capabilities(&self) -> Caps {
+        // TODO: move_ in M2, send in M5, drafts in M6.
+        Caps { flags: true, ..Caps::default() }
     }
 
     fn server_side_filters(&self) -> bool {

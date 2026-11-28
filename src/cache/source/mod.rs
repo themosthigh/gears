@@ -3,9 +3,10 @@
 //! it in step with the server it wraps.
 //!
 //! WARN: no path from here reaches the server except through the wrapped
-//! source and the `MailboxSync` observer. `apply` and `send` are delegated
-//! to the wrapped (read-only) source, so they fail with `MailError::ReadOnly`
-//! and never touch the database.
+//! source and the `MailboxSync` observer. `send` is delegated untouched.
+//! `apply` goes to the wrapped source first; only when the server accepted it
+//! does `write_through` patch the saved rows, so a refused change (a
+//! read-only source, an offline server) never touches the database.
 
 mod list;
 pub(super) mod live;
@@ -22,10 +23,11 @@ use async_trait::async_trait;
 use futures::stream::BoxStream;
 
 use super::backfill;
+use super::write_through;
 use super::hub::CacheHub;
 use super::store::Store;
 use crate::auth::Account;
-use crate::mail::{BulkAction, Folder, MailQuery, MailSource, MailboxSync, Message, MessageSummary, Page, PageRequest, ThreadMessage};
+use crate::mail::{BulkAction, Caps, Folder, MailQuery, MailSource, MailboxSync, Message, MessageSummary, Page, PageRequest, ThreadMessage};
 
 pub struct CachedSource {
     inner: Arc<dyn MailSource>,
@@ -90,7 +92,16 @@ impl MailSource for CachedSource {
     }
 
     async fn apply(&self, acct: &Account, ids: &[String], action: &BulkAction) -> anyhow::Result<()> {
-        self.inner.apply(acct, ids, action).await
+        self.inner.apply(acct, ids, action).await?;
+
+        // NOTE: the server already has the change; a cache that cannot follow
+        // is only stale until the next flag sync, so it is logged, not failed.
+        if let Some(store) = self.store(acct).await
+            && let Err(e) = write_through::flags(&store, ids, action).await
+        {
+            tracing::warn!(error = %e, "could not patch the saved flags");
+        }
+        Ok(())
     }
 
     async fn send(&self, acct: &Account, message_id: &str, body: &str) -> anyhow::Result<ThreadMessage> {
@@ -124,8 +135,8 @@ impl MailSource for CachedSource {
         self.saved_message(acct, id).await
     }
 
-    fn read_only(&self) -> bool {
-        self.inner.read_only()
+    fn capabilities(&self) -> Caps {
+        self.inner.capabilities()
     }
 
     fn server_side_filters(&self) -> bool {

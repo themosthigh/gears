@@ -1,10 +1,10 @@
 // DUMMY
-//! The only door to the server: a session that can look but never touch.
-//!
-//! The wrapped async-imap session is private, so the code base can only reach
-//! LIST, EXAMINE, STATUS, UID SEARCH, UID FETCH (PEEK only), the pipelined
-//! thread searches and LOGOUT. `mail/readonly_tests.rs` fails if a mutating
-//! command shows up anywhere in the mail sources.
+//! The only door to the server. Its own methods only look: LIST, EXAMINE,
+//! STATUS, UID SEARCH, UID FETCH (PEEK only), the pipelined thread searches
+//! and LOGOUT. The wrapped async-imap session is private; the one exception
+//! is [`ReadOnlySession::raw_mut`], used by `write/` to SELECT and STORE.
+//! `mail/write_isolation_tests.rs` fails if a mutating command shows up
+//! anywhere in the mail sources outside `imap/write/`.
 
 use std::collections::HashMap;
 
@@ -152,6 +152,17 @@ impl ReadOnlySession {
             out.insert(*t, ids);
         }
         Ok(out)
+    }
+
+    /// The connection itself, for the write module only (see `imap/write/`).
+    pub(super) fn raw_mut(&mut self) -> &mut RawSession {
+        &mut self.inner
+    }
+
+    /// Drops what is known about the opened mailbox, after something else
+    /// (a SELECT) changed it behind this wrapper's back.
+    pub(super) fn forget_examined(&mut self) {
+        self.examined = None;
     }
 
     pub async fn logout(mut self) {

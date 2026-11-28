@@ -58,8 +58,10 @@ pub struct MenuCtx<'a> {
     pub row_id: &'a str,
     /// Rows a click acts on (the selection, or just that row).
     pub ids: &'a [String],
-    /// Write entries are disabled.
+    /// Move and delete entries are disabled.
     pub read_only: bool,
+    /// Read, unread and star entries stay enabled even when `read_only`.
+    pub flags: bool,
 }
 
 /// Opens the menu on `row` at (`x`, `y`).
@@ -71,7 +73,7 @@ pub fn show(
     ctx: &MenuCtx,
     sender: &ComponentSender<MessageList>,
 ) {
-    let MenuCtx { row_id, ids, read_only } = ctx;
+    let MenuCtx { row_id, ids, read_only, flags } = ctx;
     let read_only = *read_only;
     let pop = gtk::Popover::new();
     pop.set_parent(row);
@@ -106,7 +108,7 @@ pub fn show(
             _ => {
                 let (icon, text, accel) = label_of(e);
                 let b = item(icon, text, accel);
-                if read_only && e.is_write() {
+                if read_only && e.is_write() && !(*flags && e.is_flag()) {
                     lock(&b);
                 }
                 if let Some(msg) = message(e, row_id, ids) {

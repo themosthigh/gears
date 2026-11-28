@@ -8,13 +8,16 @@ fn acct() -> Account {
 }
 
 #[tokio::test]
-async fn writing_is_refused_with_a_typed_error() {
+async fn only_flags_are_writable_so_far() {
     let src = ImapSource::new();
-    assert!(src.read_only());
+    assert_eq!(src.capabilities(), Caps { flags: true, move_: false, send: false, drafts: false });
+    assert!(!src.read_only(), "derived from the capabilities");
 
-    let apply = src.apply(&acct(), &["INBOX#1".into()], &BulkAction::Trash).await.unwrap_err();
-    assert!(MailError::is_read_only(&apply));
-    assert_eq!(apply.to_string(), "Gears is read-only for now");
+    // Planning fails before any connection is opened.
+    for action in [BulkAction::Trash, BulkAction::Archive, BulkAction::MoveTo("sent".into())] {
+        let err = src.apply(&acct(), &["INBOX#1".into()], &action).await.unwrap_err();
+        assert_eq!(MailError::of(&err), Some(&MailError::Unsupported));
+    }
 
     let send = src.send(&acct(), "INBOX#1", "hi").await.unwrap_err();
     assert!(MailError::is_read_only(&send));

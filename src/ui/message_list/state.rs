@@ -51,8 +51,10 @@ pub struct MessageList {
     pub(super) applied_text: String,
     /// Counts typing bursts; only the last one of a burst runs its search.
     pub(super) search_seq: u64,
-    /// The source can never write: write actions are disabled.
+    /// The source cannot move or delete mail: those actions are disabled.
     pub(super) read_only: bool,
+    /// Read, unread and star persist (`Caps::flags`); opening a row marks it read.
+    pub(super) flags: bool,
     /// The source applies `filter` and the search text itself.
     pub(super) server_filters: bool,
     pub(super) search_open: bool,

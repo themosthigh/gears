@@ -50,6 +50,13 @@ fn folder(id: &str, name: &str) -> Folder {
     Folder { id: id.into(), name: name.into(), icon: icons::folder::LABEL, unread: 0 }
 }
 
+impl FakeRemote {
+    /// Lets `apply` change flags on the fake server (it is read-only otherwise).
+    pub fn allow_writes(&self) {
+        self.with(|i| i.writable = true);
+    }
+}
+
 #[async_trait]
 impl MailSource for FakeRemote {
     async fn folders(&self, _: &Account) -> anyhow::Result<Vec<Folder>> {
@@ -91,8 +98,23 @@ impl MailSource for FakeRemote {
         Ok(Page { items, next })
     }
 
-    async fn apply(&self, _: &Account, _: &[String], _: &BulkAction) -> anyhow::Result<()> {
-        Err(MailError::ReadOnly.into())
+    async fn apply(&self, _: &Account, ids: &[String], action: &BulkAction) -> anyhow::Result<()> {
+        if !self.with(|i| i.writable) {
+            return Err(MailError::ReadOnly.into());
+        }
+        self.online()?;
+        let (flag, add) = super::write_through::target(action).ok_or(MailError::Unsupported)?;
+
+        // The server side of a flag change, so tests can compare it with the cache.
+        for (mailbox, uid) in ids.iter().filter_map(|id| crate::mail::split_id(id)) {
+            let Some(row) = self.row(mailbox, uid) else { return Err(MailError::NotFound.into()) };
+            let (unread, starred) = match flag {
+                super::repo_rows::Flag::Unread => (add, row.starred),
+                super::repo_rows::Flag::Starred => (row.unread, add),
+            };
+            self.set_flags(mailbox, uid, unread, starred);
+        }
+        Ok(())
     }
 
     async fn send(&self, _: &Account, _: &str, _: &str) -> anyhow::Result<ThreadMessage> {
@@ -107,8 +129,8 @@ impl MailSource for FakeRemote {
         Ok(message_of(mailbox, &row))
     }
 
-    fn read_only(&self) -> bool {
-        true
+    fn capabilities(&self) -> crate::mail::Caps {
+        crate::mail::Caps { flags: self.with(|i| i.writable), ..Default::default() }
     }
 
     fn server_side_filters(&self) -> bool {

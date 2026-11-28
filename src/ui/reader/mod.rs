@@ -178,7 +178,8 @@ impl Component for MessageView {
         style::install();
         let s = sender.clone();
         let reply = composer::ReplyBox::new(move |text| s.input(Msg::Send(text)));
-        let read_only = source.read_only();
+        // NOTE: the reader's actions (reply, move) wait for their own capabilities.
+        let read_only = !source.capabilities().send;
         reply.set_read_only(read_only);
         let model = MessageView {
             source,
