@@ -19,3 +19,6 @@ Commits should be incremental changes that are easy to review. Agents are not al
 
 Leave useful explanations of what functions, variables and blocks do including context. eg. Do add comments that indicate contextual behaviour on a variable without stating what it does. Add TODO, FIXME, NOTE, WARN etc on comments that explain contextual info.
 
+## Test Data
+
+Use only the faker library to generate content in loops using `generate_sample_...` functions.
