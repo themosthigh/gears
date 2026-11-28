@@ -13,7 +13,7 @@ use super::actions::{self, Act, Available};
 use super::selection::{SelectKind, Tri};
 use super::state::{MessageList, Msg};
 use crate::mail::Folder;
-use crate::ui::components::menu_item::{item, lock, relabel};
+use crate::ui::{components::menu_item::{item, lock, relabel}, icons};
 
 pub struct SelectionToolbar {
     root: adw::HeaderBar,
@@ -56,7 +56,7 @@ impl SelectionToolbar {
     pub fn new(sender: &ComponentSender<MessageList>) -> Self {
         let root = adw::HeaderBar::new();
 
-        let clear = gtk::Button::from_icon_name("window-close-symbolic");
+        let clear = gtk::Button::from_icon_name(icons::chrome::CLOSE);
         clear.set_tooltip_text(Some("Clear selection (Esc)"));
         let s = sender.clone();
         clear.connect_clicked(move |_| s.input(Msg::ClearSelection));
@@ -97,12 +97,12 @@ impl SelectionToolbar {
         // NOTE: read/unread and star live in More; the list pane is narrow and
         // eight icons do not fit next to the count.
         let more = gtk::MenuButton::new();
-        more.set_icon_name("view-more-symbolic");
+        more.set_icon_name(icons::chrome::MORE);
         more.set_tooltip_text(Some("More"));
         let menu = popover_box(&more);
-        let read = item("mail-read-symbolic", "Mark as read", None);
-        let unread = item("mail-unread-symbolic", "Mark as unread", None);
-        let star = item("starred-symbolic", "Add star", None);
+        let read = item(icons::message::READ, "Mark as read", None);
+        let unread = item(icons::message::UNREAD, "Mark as unread", None);
+        let star = item(icons::message::STARRED, "Add star", None);
         for (b, act) in [(&read, Act::Read), (&unread, Act::Unread), (&star, Act::Star)] {
             let (s, m) = (sender.clone(), more.clone());
             let act = act.clone();
@@ -115,14 +115,14 @@ impl SelectionToolbar {
         root.pack_end(&more);
 
         let mv = gtk::MenuButton::new();
-        mv.set_icon_name("send-to-symbolic");
+        mv.set_icon_name(icons::message::MOVE_TO);
         mv.set_tooltip_text(Some("Move to"));
         let move_list = popover_box(&mv);
         root.pack_end(&mv);
 
-        let delete = icon_button("user-trash-symbolic", "Delete", sender, Act::Delete);
-        let spam = icon_button("dialog-warning-symbolic", "Report spam", sender, Act::Spam);
-        let archive = icon_button("folder-download-symbolic", "Archive", sender, Act::Archive);
+        let delete = icon_button(icons::message::DELETE, "Delete", sender, Act::Delete);
+        let spam = icon_button(icons::message::SPAM, "Report spam", sender, Act::Spam);
+        let archive = icon_button(icons::message::ARCHIVE, "Archive", sender, Act::Archive);
         for b in [&delete, &spam, &archive] {
             root.pack_end(b);
         }
@@ -170,7 +170,7 @@ impl SelectionToolbar {
 
         self.read.set_visible(av.mark_read);
         self.unread.set_visible(av.mark_unread);
-        relabel(&self.star, "starred-symbolic", if av.add_star { "Add star" } else { "Remove star" });
+        relabel(&self.star, icons::message::STARRED, if av.add_star { "Add star" } else { "Remove star" });
 
         self.fill_moves(&actions::move_targets(folders, view));
     }

@@ -1,6 +1,7 @@
 // DUMMY
 //! A `MailSource` backed by generated data, so the UI can be built without IMAP.
 
+use crate::ui::icons;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
@@ -19,15 +20,15 @@ use crate::auth::Account;
 
 /// Smart views, then real folders: (id, name, icon).
 const VIEWS: [(&str, &str, &str); 9] = [
-    ("all", "All Mail", "mail-unread-symbolic"),
-    ("inbox", "Inbox", "mail-inbox-symbolic"),
-    ("today", "Today", "document-open-recent-symbolic"),
-    ("starred", "Starred", "starred-symbolic"),
-    ("sent", "Sent", "mail-send-symbolic"),
-    ("drafts", "Drafts", "document-edit-symbolic"),
-    ("archive", "Archive", "folder-symbolic"),
-    ("spam", "Spam", "dialog-warning-symbolic"),
-    ("trash", "Trash", "user-trash-symbolic"),
+    ("all", "All Mail", icons::folder::ALL_MAIL),
+    ("inbox", "Inbox", icons::folder::INBOX),
+    ("today", "Today", icons::folder::TODAY),
+    ("starred", "Starred", icons::folder::STARRED),
+    ("sent", "Sent", icons::folder::SENT),
+    ("drafts", "Drafts", icons::folder::DRAFTS),
+    ("archive", "Archive", icons::folder::ARCHIVE),
+    ("spam", "Spam", icons::folder::SPAM),
+    ("trash", "Trash", icons::folder::TRASH),
 ];
 
 /// Artificial latency of a page, so the loading state can be seen.

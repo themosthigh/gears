@@ -1,6 +1,7 @@
 // DUMMY
 //! Sign-in pages: restoring, signed out, waiting for the browser, failed.
 
+use crate::ui::icons;
 use relm4::adw;
 use relm4::adw::prelude::*;
 use relm4::gtk;
@@ -74,7 +75,7 @@ impl SimpleComponent for SignInPages {
                 },
 
                 add_named[Some("signed_out")] = &adw::StatusPage {
-                    set_icon_name: Some("mail-send-symbolic"),
+                    set_icon_name: Some(icons::account::APP),
                     set_title: "Welcome to Gears",
                     set_description: Some("Sign in to read your mail."),
                     #[wrap(Some)]
@@ -112,7 +113,7 @@ impl SimpleComponent for SignInPages {
                 },
 
                 add_named[Some("failed")] = &adw::StatusPage {
-                    set_icon_name: Some("dialog-error-symbolic"),
+                    set_icon_name: Some(icons::status::ERROR),
                     set_title: "Something went wrong",
                     #[watch]
                     set_description: Some(match &model.page {

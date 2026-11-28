@@ -22,6 +22,7 @@ mod toolbar;
 mod update;
 mod wiring;
 
+use crate::ui::icons;
 use std::sync::Arc;
 
 use relm4::adw;
@@ -54,12 +55,12 @@ impl Component for MessageList {
 
                 add_named[Some("normal")] = &adw::HeaderBar {
                     pack_start = &gtk::Button {
-                        set_icon_name: "sidebar-show-symbolic",
+                        set_icon_name: icons::chrome::SIDEBAR,
                         set_tooltip_text: Some("Toggle sidebar"),
                         connect_clicked => Msg::ToggleSidebar,
                     },
                     pack_start = &gtk::Button {
-                        set_icon_name: "view-refresh-symbolic",
+                        set_icon_name: icons::chrome::REFRESH,
                         set_tooltip_text: Some("Refresh"),
                         connect_clicked => Msg::Refresh,
                     },
@@ -88,7 +89,7 @@ impl Component for MessageList {
                     },
 
                     pack_end = &gtk::ToggleButton {
-                        set_icon_name: "system-search-symbolic",
+                        set_icon_name: icons::chrome::SEARCH,
                         set_tooltip_text: Some("Search (Ctrl+F)"),
                         #[watch]
                         set_active: model.search_open,
@@ -104,9 +105,9 @@ impl Component for MessageList {
                 set_visible_child_name: model.page(),
 
                 add_named[Some("loading")] = &status::loading(),
-                add_named[Some("empty")] = &status::empty("mail-unread-symbolic", "No messages", None),
+                add_named[Some("empty")] = &status::empty(icons::message::UNREAD, "No messages", None),
                 add_named[Some("error")] = &adw::StatusPage {
-                    set_icon_name: Some("dialog-error-symbolic"),
+                    set_icon_name: Some(icons::status::ERROR),
                     set_title: "Could not load messages",
                     #[watch]
                     set_description: Some(model.error()),

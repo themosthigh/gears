@@ -1,6 +1,7 @@
 // DUMMY
 //! Widgets of the reply input, assembled but not yet wired.
 
+use crate::ui::icons;
 use relm4::gtk;
 use relm4::gtk::prelude::*;
 
@@ -60,12 +61,12 @@ pub fn build() -> Parts {
         overlay.add_overlay(&hint);
         overlay.set_hexpand(true);
 
-        let expand = round_button("view-fullscreen-symbolic", "Taller input");
+        let expand = round_button(icons::compose::EXPAND, "Taller input");
         expand.add_css_class("flat");
         expand.set_valign(gtk::Align::Start);
         expand.set_visible(false);
 
-        let send = round_button("go-up-symbolic", "Send");
+        let send = round_button(icons::compose::SEND, "Send");
         send.add_css_class("suggested-action");
         send.set_visible(false);
 

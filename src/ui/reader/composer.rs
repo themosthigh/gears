@@ -3,6 +3,7 @@
 //! over a controls row once it grows. The text view is never reparented, so
 //! focus and the cursor survive the switch.
 
+use crate::ui::icons;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -95,7 +96,7 @@ impl Inner {
         self.expanded.set(on);
         self.w.scroll.set_max_content_height(if on { MAX_HEIGHT_EXPANDED } else { MAX_HEIGHT });
         self.w.scroll.set_min_content_height(if on { MAX_HEIGHT_EXPANDED - 80 } else { 24 });
-        let icon = if on { "view-restore-symbolic" } else { "view-fullscreen-symbolic" };
+        let icon = if on { icons::compose::COLLAPSE } else { icons::compose::EXPAND };
         self.w.expand.set_icon_name(icon);
     }
 }

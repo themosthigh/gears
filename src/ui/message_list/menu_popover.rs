@@ -2,6 +2,7 @@
 //! The popover widgets of the context menu; what it lists is decided in
 //! `context_menu`.
 
+use crate::ui::icons;
 use relm4::gtk;
 use relm4::gtk::prelude::*;
 use relm4::prelude::*;
@@ -14,21 +15,21 @@ use crate::ui::components::menu_item::{item, lock};
 
 fn label_of(e: &Entry) -> (&'static str, &'static str, Option<&'static str>) {
     match e {
-        Entry::Open => ("mail-read-symbolic", "Open", Some("Enter")),
-        Entry::Reply => ("mail-reply-sender-symbolic", "Reply", None),
-        Entry::Read => ("mail-read-symbolic", "Mark as read", None),
-        Entry::Unread => ("mail-unread-symbolic", "Mark as unread", None),
-        Entry::Star(true) => ("starred-symbolic", "Add star", None),
-        Entry::Star(false) => ("non-starred-symbolic", "Remove star", None),
-        Entry::Archive => ("folder-download-symbolic", "Archive", None),
-        Entry::Spam => ("dialog-warning-symbolic", "Report spam", None),
-        Entry::NotSpam => ("dialog-warning-symbolic", "Not spam", None),
-        Entry::MoveTo => ("send-to-symbolic", "Move to", None),
-        Entry::Delete(false) => ("user-trash-symbolic", "Delete", None),
-        Entry::Delete(true) => ("user-trash-symbolic", "Delete forever", None),
-        Entry::Select(true) => ("object-select-symbolic", "Select", None),
-        Entry::Select(false) => ("object-select-symbolic", "Deselect", None),
-        Entry::SelectAll => ("edit-select-all-symbolic", "Select all", Some("Ctrl+A")),
+        Entry::Open => (icons::message::READ, "Open", Some("Enter")),
+        Entry::Reply => (icons::message::REPLY, "Reply", None),
+        Entry::Read => (icons::message::READ, "Mark as read", None),
+        Entry::Unread => (icons::message::UNREAD, "Mark as unread", None),
+        Entry::Star(true) => (icons::message::STARRED, "Add star", None),
+        Entry::Star(false) => (icons::message::UNSTARRED, "Remove star", None),
+        Entry::Archive => (icons::message::ARCHIVE, "Archive", None),
+        Entry::Spam => (icons::message::SPAM, "Report spam", None),
+        Entry::NotSpam => (icons::message::SPAM, "Not spam", None),
+        Entry::MoveTo => (icons::message::MOVE_TO, "Move to", None),
+        Entry::Delete(false) => (icons::message::DELETE, "Delete", None),
+        Entry::Delete(true) => (icons::message::DELETE, "Delete forever", None),
+        Entry::Select(true) => (icons::account::ACTIVE, "Select", None),
+        Entry::Select(false) => (icons::account::ACTIVE, "Deselect", None),
+        Entry::SelectAll => (icons::message::SELECT_ALL, "Select all", Some("Ctrl+A")),
         Entry::Heading(_) | Entry::Separator => ("", "", None),
     }
 }
@@ -125,7 +126,7 @@ pub fn show(
 
     // Nested page for "Move to".
     let page = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    let back = item("go-previous-symbolic", "Back", None);
+    let back = item(icons::chrome::BACK, "Back", None);
     let st = stack.clone();
     back.connect_clicked(move |_| st.set_visible_child_name("main"));
     page.append(&back);

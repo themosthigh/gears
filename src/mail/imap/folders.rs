@@ -6,15 +6,16 @@
 //! show up as IMAP mailboxes and get `mb:<raw name>`, so a label called
 //! "trash" cannot be mistaken for the real one.
 
+use crate::ui::icons;
 use super::session::{ListEntry, Special};
 use crate::mail::{Folder, MailError};
 
 /// Smart views, in sidebar order: (id, name, icon).
 const SMART: [(&str, &str, &str); 4] = [
-    ("all", "All Mail", "mail-unread-symbolic"),
-    ("inbox", "Inbox", "mail-inbox-symbolic"),
-    ("today", "Today", "document-open-recent-symbolic"),
-    ("starred", "Starred", "starred-symbolic"),
+    ("all", "All Mail", icons::folder::ALL_MAIL),
+    ("inbox", "Inbox", icons::folder::INBOX),
+    ("today", "Today", icons::folder::TODAY),
+    ("starred", "Starred", icons::folder::STARRED),
 ];
 
 /// The Gmail name of All Mail, used when LIST does not flag one (\All).
@@ -45,12 +46,12 @@ pub struct Target {
 
 fn named(special: Special) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match special {
-        Special::Sent => ("sent", "Sent", "mail-send-symbolic"),
-        Special::Drafts => ("drafts", "Drafts", "document-edit-symbolic"),
-        Special::Archive => ("archive", "Archive", "folder-symbolic"),
-        Special::Junk => ("spam", "Spam", "dialog-warning-symbolic"),
-        Special::Trash => ("trash", "Trash", "user-trash-symbolic"),
-        Special::Important => ("important", "Important", "emblem-important-symbolic"),
+        Special::Sent => ("sent", "Sent", icons::folder::SENT),
+        Special::Drafts => ("drafts", "Drafts", icons::folder::DRAFTS),
+        Special::Archive => ("archive", "Archive", icons::folder::ARCHIVE),
+        Special::Junk => ("spam", "Spam", icons::folder::SPAM),
+        Special::Trash => ("trash", "Trash", icons::folder::TRASH),
+        Special::Important => ("important", "Important", icons::folder::IMPORTANT),
         _ => return None,
     })
 }
@@ -74,7 +75,7 @@ pub fn build(list: &[ListEntry]) -> FolderMap {
             None => Entry {
                 id: format!("mb:{}", e.name),
                 name: decode_utf7(&e.name),
-                icon: "tag-symbolic",
+                icon: icons::folder::LABEL,
                 mailbox: e.name.clone(),
             },
         });

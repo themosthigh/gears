@@ -5,6 +5,7 @@
 //! **Manage accounts** and **Add account**. Knows nothing about auth: it only
 //! reports clicks through the `connect_*` callbacks.
 
+use crate::ui::icons;
 use relm4::adw;
 use relm4::gtk;
 use relm4::gtk::prelude::*;
@@ -42,8 +43,8 @@ impl AccountSwitcher {
         // NOTE: tiny on purpose, so it fits the headerbar next to the menu button.
         let avatar = avatar::avatar("", avatar::TINY);
 
-        let manage = entry("system-users-symbolic", "Manage accounts");
-        let add = entry("list-add-symbolic", "Add account");
+        let manage = entry(icons::account::ACCOUNTS, "Manage accounts");
+        let add = entry(icons::account::ADD, "Add account");
 
         let body = gtk::Box::new(gtk::Orientation::Vertical, 2);
         body.append(&manage);
@@ -73,7 +74,7 @@ impl AccountSwitcher {
     /// Shows the active account's initials; blank when signed out.
     pub fn set_active(&self, active: Option<&Account>) {
         let email = active.map_or("", |a| a.email.as_str());
-        self.avatar.set_text(Some(email));
+        avatar::set_identity(&self.avatar, email);
         self.email.set_label(email);
         self.email.set_tooltip_text(Some(email));
     }

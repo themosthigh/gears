@@ -1,6 +1,7 @@
 // DUMMY
 //! A heading with a chevron that shows or hides a list.
 
+use crate::ui::icons;
 use relm4::gtk;
 use relm4::gtk::prelude::*;
 
@@ -9,8 +10,8 @@ pub struct Section {
     pub list: gtk::ListBox,
 }
 
-const OPEN_ICON: &str = "pan-down-symbolic";
-const CLOSED_ICON: &str = "pan-end-symbolic";
+const OPEN_ICON: &str = icons::chrome::CHEVRON_OPEN;
+const CLOSED_ICON: &str = icons::chrome::CHEVRON_CLOSED;
 
 impl Section {
     /// The open state lives in the widgets, so it survives list rebuilds for

@@ -7,6 +7,7 @@ mod state;
 
 pub use state::{Cmd, Msg, Out, Sidebar};
 
+use crate::ui::icons;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -35,7 +36,7 @@ impl Component for Sidebar {
                 set_show_title: false,
 
                 pack_end = &gtk::MenuButton {
-                    set_icon_name: "open-menu-symbolic",
+                    set_icon_name: icons::chrome::MENU,
                     set_primary: true,
                     set_menu_model: Some(&header::primary_menu()),
                 },

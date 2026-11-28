@@ -26,6 +26,7 @@ mod update;
 mod web_env;
 mod web_setup;
 
+use crate::ui::icons;
 use std::sync::Arc;
 
 use relm4::adw;
@@ -52,7 +53,7 @@ impl Component for MessageView {
                 set_show_title: false,
 
                 pack_start = &gtk::ToggleButton {
-                    set_icon_name: "starred-symbolic",
+                    set_icon_name: icons::message::STARRED,
                     #[watch]
                     set_tooltip_text: Some(model.tip("Star")),
                     #[watch]
@@ -62,7 +63,7 @@ impl Component for MessageView {
                     connect_toggled[sender] => move |b| sender.input(Msg::StarToggled(b.is_active())),
                 },
                 pack_start = &gtk::ToggleButton {
-                    set_icon_name: "mail-unread-symbolic",
+                    set_icon_name: icons::message::UNREAD,
                     #[watch]
                     set_tooltip_text: Some(model.tip("Mark as unread")),
                     #[watch]
@@ -75,7 +76,7 @@ impl Component for MessageView {
                 // TODO: Reply, Labels, Forward, Archive, Spam and Trash need a
                 // writable `MailSource`; the buttons are placeholders for now.
                 pack_end = &gtk::MenuButton {
-                    set_icon_name: "view-more-symbolic",
+                    set_icon_name: icons::chrome::MORE,
                     #[watch]
                     set_tooltip_text: Some(model.tip("More")),
                     #[watch]
@@ -93,14 +94,14 @@ impl Component for MessageView {
                     },
                 },
                 pack_end = &gtk::Button {
-                    set_icon_name: "tag-symbolic",
+                    set_icon_name: icons::folder::LABEL,
                     #[watch]
                     set_tooltip_text: Some(model.tip("Labels")),
                     #[watch]
                     set_sensitive: model.can_write(),
                 },
                 pack_end = &gtk::Button {
-                    set_icon_name: "mail-reply-sender-symbolic",
+                    set_icon_name: icons::message::REPLY,
                     set_tooltip_text: Some("Reply"),
                     #[watch]
                     set_sensitive: model.current.is_some(),
@@ -116,10 +117,10 @@ impl Component for MessageView {
                 #[watch]
                 set_visible_child_name: model.page(),
 
-                add_named[Some("empty")] = &status::empty("mail-read-symbolic", "Select a message", None),
+                add_named[Some("empty")] = &status::empty(icons::message::READ, "Select a message", None),
                 add_named[Some("loading")] = &status::loading(),
                 add_named[Some("error")] = &adw::StatusPage {
-                    set_icon_name: Some("dialog-error-symbolic"),
+                    set_icon_name: Some(icons::status::ERROR),
                     set_title: "Could not open the message",
                     #[watch]
                     set_description: Some(model.error()),

@@ -1,6 +1,7 @@
 // DUMMY
 //! The fake server as a `MailSource`, so decorator tests have a wrapped source.
 
+use crate::ui::icons;
 use async_trait::async_trait;
 
 use super::fake_remote::{ALL, FakeRemote, INBOX};
@@ -46,7 +47,7 @@ pub(super) fn message_of(mailbox: &str, row: &RemoteRow) -> Message {
 }
 
 fn folder(id: &str, name: &str) -> Folder {
-    Folder { id: id.into(), name: name.into(), icon: "tag-symbolic", unread: 0 }
+    Folder { id: id.into(), name: name.into(), icon: icons::folder::LABEL, unread: 0 }
 }
 
 #[async_trait]

@@ -5,6 +5,7 @@ mod components;
 mod dialogs;
 mod flow;
 mod header;
+pub mod icons;
 mod message_list;
 mod pages;
 mod phase;

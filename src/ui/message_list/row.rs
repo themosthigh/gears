@@ -11,7 +11,7 @@ use relm4::RelmWidgetExt;
 
 use super::state::{Msg, MessageList};
 use crate::mail::MessageSummary;
-use crate::ui::components::avatar;
+use crate::ui::{components::avatar, icons};
 
 fn dim(text: &str) -> gtk::Label {
     let l = gtk::Label::new(Some(text));
@@ -65,7 +65,7 @@ impl RowHandle {
         top.append(&dim(&m.time));
 
         let subject = line(&m.subject);
-        let star = gtk::Image::from_icon_name("starred-symbolic");
+        let star = gtk::Image::from_icon_name(icons::message::STARRED);
         let mid = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         mid.append(&subject);
         mid.append(&star);

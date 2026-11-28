@@ -1,6 +1,7 @@
 // DUMMY
 //! Dialog listing every signed-in account: switch to one or remove it.
 
+use crate::ui::icons;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -44,11 +45,11 @@ pub fn show(
         row.add_suffix(&badge::badge(unread.get(&a.email).copied().unwrap_or(0)));
 
         // The active account gets a check; picking it again just closes.
-        let check = gtk::Image::from_icon_name("object-select-symbolic");
+        let check = gtk::Image::from_icon_name(icons::account::ACTIVE);
         check.set_visible(active == Some(a));
         row.add_suffix(&check);
 
-        let remove = gtk::Button::from_icon_name("user-trash-symbolic");
+        let remove = gtk::Button::from_icon_name(icons::account::REMOVE);
         remove.add_css_class("flat");
         remove.set_valign(gtk::Align::Center);
         remove.set_tooltip_text(Some("Remove account"));

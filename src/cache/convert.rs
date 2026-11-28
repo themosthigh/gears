@@ -1,6 +1,7 @@
 // DUMMY
 //! Between the rows of the database and the plain types the UI renders.
 
+use crate::ui::icons;
 use super::models::{FolderRow, MessageRow, ThreadRow};
 use crate::mail::{Folder, Message, MessageSummary, RemoteRow, list_parts, message_id};
 
@@ -61,21 +62,21 @@ pub fn summary_of(row: &MessageRow, thread: Option<&ThreadRow>) -> MessageSummar
 }
 
 /// Stored icon names map back to the static strings the sidebar wants.
+///
+/// NOTE: older caches stored `mail-inbox-symbolic` and `tag-symbolic`, which
+/// Adwaita never shipped; they are migrated to the current names on read so
+/// those folders stop rendering blank without a cache rebuild.
 pub fn icon_name(stored: &str) -> &'static str {
-    const KNOWN: [&str; 11] = [
-        "mail-unread-symbolic",
-        "mail-inbox-symbolic",
-        "document-open-recent-symbolic",
-        "starred-symbolic",
-        "mail-send-symbolic",
-        "document-edit-symbolic",
-        "folder-symbolic",
-        "dialog-warning-symbolic",
-        "user-trash-symbolic",
-        "emblem-important-symbolic",
-        "tag-symbolic",
+    use icons::folder as f;
+    const KNOWN: [&str; 10] = [
+        f::ALL_MAIL, f::INBOX, f::TODAY, f::STARRED, f::SENT, f::DRAFTS, f::ARCHIVE, f::SPAM, f::TRASH, f::IMPORTANT,
     ];
-    KNOWN.iter().find(|k| **k == stored).copied().unwrap_or("tag-symbolic")
+
+    match stored {
+        "mail-inbox-symbolic" => f::INBOX,
+        "tag-symbolic" => f::LABEL,
+        s => KNOWN.iter().find(|k| **k == s).copied().unwrap_or(f::LABEL),
+    }
 }
 
 pub fn folder_of(row: &FolderRow) -> Folder {

@@ -1,6 +1,7 @@
 // DUMMY
 //! The repo layer on temp-file databases.
 
+use crate::ui::icons;
 use fake::Fake;
 use fake::faker::internet::en::SafeEmail;
 use fake::faker::lorem::en::Word;
@@ -136,7 +137,7 @@ async fn gmail_ids_above_i64_max_survive_and_threads_join_rows() {
 #[tokio::test]
 async fn folders_replace_and_counts_update() {
     let (_d, s, _) = open().await;
-    let f = |id: &str, pos: i64| FolderRow { id: id.into(), name: id.into(), icon: "tag-symbolic".into(), mailbox: format!("mb-{id}"), position: pos, unread: 0 };
+    let f = |id: &str, pos: i64| FolderRow { id: id.into(), name: id.into(), icon: icons::folder::LABEL.into(), mailbox: format!("mb-{id}"), position: pos, unread: 0 };
 
     s.save_folders(&[f("inbox", 1), f("all", 0)]).await.unwrap();
     s.save_counts(&[("inbox".to_string(), 4u32)].into_iter().collect()).await.unwrap();
