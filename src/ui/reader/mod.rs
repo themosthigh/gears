@@ -55,9 +55,9 @@ impl Component for MessageView {
                 pack_start = &gtk::ToggleButton {
                     set_icon_name: icons::message::STARRED,
                     #[watch]
-                    set_tooltip_text: Some(model.tip("Star")),
+                    set_tooltip_text: Some(model.flag_tip("Star")),
                     #[watch]
-                    set_sensitive: model.can_write(),
+                    set_sensitive: model.can_flag(),
                     #[watch]
                     set_active: model.current.as_ref().is_some_and(|c| c.starred),
                     connect_toggled[sender] => move |b| sender.input(Msg::StarToggled(b.is_active())),
@@ -65,9 +65,9 @@ impl Component for MessageView {
                 pack_start = &gtk::ToggleButton {
                     set_icon_name: icons::message::UNREAD,
                     #[watch]
-                    set_tooltip_text: Some(model.tip("Mark as unread")),
+                    set_tooltip_text: Some(model.flag_tip("Mark as unread")),
                     #[watch]
-                    set_sensitive: model.can_write(),
+                    set_sensitive: model.can_flag(),
                     #[watch]
                     set_active: model.current.as_ref().is_some_and(|c| c.unread),
                     connect_toggled[sender] => move |b| sender.input(Msg::UnreadToggled(b.is_active())),
@@ -180,6 +180,7 @@ impl Component for MessageView {
         let reply = composer::ReplyBox::new(move |text| s.input(Msg::Send(text)));
         // NOTE: the reader's actions (reply, move) wait for their own capabilities.
         let read_only = !source.capabilities().send;
+        let flags = source.capabilities().flags;
         reply.set_read_only(read_only);
         let model = MessageView {
             source,
@@ -189,6 +190,7 @@ impl Component for MessageView {
             thread: vec![],
             reply,
             read_only,
+            flags,
             pending_focus: false,
             shown: None,
         };

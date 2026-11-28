@@ -5,6 +5,7 @@ use relm4::adw;
 use relm4::adw::prelude::*;
 use relm4::prelude::*;
 
+use crate::mail::BulkAction;
 use super::scope::Change;
 use super::selection::{SelectKind, Tri};
 use super::state::{Cmd, MessageList, Msg, Out};
@@ -76,13 +77,15 @@ impl MessageList {
                 self.activate(&id, sender);
                 let _ = sender.output(Out::Reply);
             }
-            Msg::SetStar(id, v) => self.update_all(&id, |m| m.starred = v),
+            // The reader's toggles: same optimistic change, server write and
+            // rollback as the toolbar (`run`), so the two never disagree.
+            Msg::SetStar(id, v) => {
+                let flag = if v { BulkAction::Star } else { BulkAction::Unstar };
+                self.run(flag, vec![id], sender);
+            }
             Msg::SetUnread(id, v) => {
-                let was = self.all.iter().find(|m| m.id == id).map(|m| m.unread);
-                self.update_all(&id, |m| m.unread = v);
-                if was.is_some_and(|w| w != v) {
-                    self.unread_delta(if v { 1 } else { -1 }, sender);
-                }
+                let flag = if v { BulkAction::MarkUnread } else { BulkAction::MarkRead };
+                self.run(flag, vec![id], sender);
             }
 
             Msg::RowCheck { id, shift } => {
@@ -159,11 +162,10 @@ impl MessageList {
                 }
             }
             Cmd::SearchDue(seq) => self.search_due(seq, sender),
-            Cmd::Applied(op, res) => {
-                if let Err(e) = res {
-                    self.roll_back(op, &e, sender);
-                }
-            }
+            Cmd::Applied(op, res) => match res {
+                Ok(report) => self.applied(op, report, sender),
+                Err(e) => self.roll_back(op, &e, sender),
+            },
             Cmd::Live => self.on_live(sender),
             Cmd::LivePage(epoch, page) => drop(self.on_live_page(epoch, page, sender)),
             Cmd::Reverted(res) => {

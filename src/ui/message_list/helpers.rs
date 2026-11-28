@@ -43,6 +43,7 @@ impl MessageList {
             load: Load::Loading,
             pager: Default::default(),
             ops: Default::default(),
+            deferred: Default::default(),
             next_op: 0,
             days: Rc::default(),
             rows: vec![],
@@ -102,6 +103,7 @@ impl MessageList {
         self.selection.clear();
         self.selected = None;
         self.ops.clear();
+        self.deferred.clear();
         self.dirty = true;
     }
 

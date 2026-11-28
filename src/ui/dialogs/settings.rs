@@ -4,7 +4,7 @@ use relm4::adw;
 use relm4::adw::prelude::*;
 use relm4::gtk;
 
-use super::{avatar_settings, clear_cache, size};
+use super::{avatar_settings, clear_cache, reading_settings, size};
 use crate::auth::Account;
 
 /// `accounts` are the signed-in ones, for the contact-photo consent;
@@ -31,6 +31,7 @@ pub fn show(parent: &impl IsA<gtk::Widget>, accounts: Vec<Account>, saved_bytes:
     group.add(&row);
 
     let page = adw::PreferencesPage::new();
+    page.add(&reading_settings::group());
     page.add(&avatar_settings::group(&dialog, accounts));
     page.add(&group);
     dialog.add(&page);

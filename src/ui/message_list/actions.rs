@@ -17,12 +17,18 @@ pub enum Act {
     Unread,
     Star,
     Move(String),
+    /// Unarchive or restore from Trash: back to the Inbox.
+    Inbox,
 }
 
 /// Which entries make sense for a set of rows in a view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Available {
     pub archive: bool,
+    /// Archive view: offer "Unarchive".
+    pub unarchive: bool,
+    /// Trash view: offer "Restore from trash".
+    pub untrash: bool,
     pub spam: bool,
     pub not_spam: bool,
     pub delete_forever: bool,
@@ -37,9 +43,12 @@ pub fn available(view: &str, rows: &[&MessageSummary]) -> Available {
     let any_unread = rows.iter().any(|m| m.unread);
     Available {
         archive: view != "archive",
+        unarchive: view == "archive",
+        untrash: view == "trash",
         spam: view != "spam",
         not_spam: view == "spam",
-        delete_forever: view == "trash",
+        // WARN: deleting for good is only offered inside Trash and Spam.
+        delete_forever: matches!(view, "trash" | "spam"),
         mark_read: any_unread,
         mark_unread: !any_unread,
         add_star: rows.iter().any(|m| !m.starred),
@@ -59,6 +68,7 @@ pub fn resolve(act: &Act, view: &str, rows: &[&MessageSummary]) -> BulkAction {
         Act::Star if av.add_star => BulkAction::Star,
         Act::Star => BulkAction::Unstar,
         Act::Move(f) => BulkAction::MoveTo(f.clone()),
+        Act::Inbox => BulkAction::MoveTo("inbox".into()),
     }
 }
 
@@ -85,20 +95,7 @@ pub fn is_destructive(a: &BulkAction) -> bool {
 
 /// The Undo toast is offered for these only.
 pub fn undoable(a: &BulkAction) -> bool {
-    matches!(a, BulkAction::Archive | BulkAction::Spam | BulkAction::Trash)
-}
-
-/// What the server needs to hear when the user undoes `a` done in `view`.
-// NOTE: the sample source ignores it; a real one gets the message back
-// where it was. "all" and "today" are not folders, so Inbox is the guess.
-pub fn inverse(a: &BulkAction, view: &str) -> Option<BulkAction> {
-    let origin = if matches!(view, "all" | "today" | "starred") { "inbox" } else { view };
-    match a {
-        BulkAction::Archive | BulkAction::Trash | BulkAction::MoveTo(_) => Some(BulkAction::MoveTo(origin.into())),
-        BulkAction::Spam => Some(BulkAction::NotSpam),
-        BulkAction::NotSpam => Some(BulkAction::Spam),
-        _ => None,
-    }
+    matches!(a, BulkAction::Archive | BulkAction::Spam | BulkAction::NotSpam | BulkAction::Trash | BulkAction::MoveTo(_))
 }
 
 pub fn toast_text(a: &BulkAction, n: usize) -> String {
@@ -117,9 +114,9 @@ pub fn toast_text(a: &BulkAction, n: usize) -> String {
 /// Everything needed to put rows back.
 #[derive(Debug, Default)]
 pub struct Undo {
-    removed: Vec<(usize, MessageSummary)>,
+    pub(super) removed: Vec<(usize, MessageSummary)>,
     /// (id, unread, starred) before the change.
-    flags: Vec<(String, bool, bool)>,
+    pub(super) flags: Vec<(String, bool, bool)>,
 }
 
 impl Undo {

@@ -6,19 +6,13 @@ use relm4::prelude::*;
 use super::context_menu;
 use super::menu_popover::MenuCtx;
 use super::state::{MessageList, Out};
-use crate::mail::BulkAction;
 
 impl MessageList {
-    /// Opens a message in the reader; it counts as read.
+    /// Opens a message in the reader; it counts as read when the
+    /// setting says so (see `auto_read.rs`).
     pub(super) fn activate(&mut self, id: &str, sender: &ComponentSender<Self>) {
         self.selected = Some(id.to_string());
-        // NOTE: a source that cannot keep the flag leaves the row as the
-        // server has it instead of pretending.
-        if self.flags && self.all.iter().any(|m| m.id == id && m.unread) {
-            // Same optimistic apply and rollback as the toolbar; the empty
-            // toast text means no Undo toast for a simple open.
-            self.run(BulkAction::MarkRead, vec![id.to_string()], sender);
-        }
+        self.auto_read(id, sender);
         if let Some(m) = self.all.iter().find(|m| m.id == id) {
             let _ = sender.output(Out::Selected(m.clone()));
         }

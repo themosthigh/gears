@@ -3,6 +3,7 @@
 
 pub mod about;
 mod avatar_settings;
+mod reading_settings;
 pub mod clear_cache;
 pub mod delete_forever;
 pub mod manage_accounts;

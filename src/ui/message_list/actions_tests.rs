@@ -24,7 +24,8 @@ fn availability_follows_the_view() {
 
     let spam = available("spam", &refs);
     assert!(!spam.spam && spam.not_spam);
-    assert!(available("trash", &refs).delete_forever);
+    assert!(available("trash", &refs).delete_forever && available("spam", &refs).delete_forever);
+    assert!(!available("inbox", &refs).delete_forever && !available("mb:Work", &refs).delete_forever);
 }
 
 #[test]
@@ -94,10 +95,12 @@ fn move_targets_skip_smart_views_and_the_current_folder() {
     assert_eq!(ids("archive"), ["inbox", "spam", "trash"]);
 }
 
+
 #[test]
-fn inverses() {
-    assert_eq!(inverse(&BulkAction::Spam, "inbox"), Some(BulkAction::NotSpam));
-    assert_eq!(inverse(&BulkAction::Archive, "all"), Some(BulkAction::MoveTo("inbox".into())));
-    assert_eq!(inverse(&BulkAction::Trash, "sent"), Some(BulkAction::MoveTo("sent".into())));
-    assert_eq!(inverse(&BulkAction::MarkRead, "inbox"), None);
+fn unarchive_and_untrash_move_to_the_inbox() {
+    let r = rows();
+    let refs: Vec<&MessageSummary> = r.iter().collect();
+    for view in ["archive", "trash"] {
+        assert_eq!(resolve(&Act::Inbox, view, &refs), BulkAction::MoveTo("inbox".into()));
+    }
 }
