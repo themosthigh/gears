@@ -52,6 +52,8 @@ pub enum Msg {
     /// Leave a failed sign-in and return to the mailbox.
     Back,
     Mailbox(mailbox::Out),
+    /// "Clear saved mail" from the menu.
+    ClearCache,
 }
 
 /// Results coming back from background auth work.
@@ -61,4 +63,5 @@ pub enum Cmd {
     Event(AuthEvent),
     Done(Result<Account, AuthError>),
     Removed(Account, Result<(), AuthError>),
+    Cleared(anyhow::Result<()>),
 }

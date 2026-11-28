@@ -127,6 +127,8 @@ pub enum Out {
 
 #[derive(Debug)]
 pub enum Cmd {
+    /// Saved rows of the first page, ahead of the server's answer.
+    Cached(u64, Option<Page<MessageSummary>>),
     Page(u64, anyhow::Result<Page<MessageSummary>>),
     Folders(String, anyhow::Result<Vec<Folder>>),
     /// The search box rested for the debounce time; carries its burst number.

@@ -30,6 +30,8 @@ mail-parser = { version = "1.0.2", features = ["full_encoding"] }
 html2text = "0.17.4"
 chrono = "0.4.45"
 futures = "0.3.34"
+toasty = { version = "0.11", default-features = false, features = ["sqlite"] }
+toasty-driver-sqlite = "0.11"
 
 
 [target.aarch64-apple-darwin]
@@ -37,3 +39,6 @@ rustflags = ["-L/opt/homebrew/opt/libiconv/lib"]
 
 [dev-dependencies]
 tempfile = "3.27.0"
+
+[profile.dev.package.libsqlite3-sys]
+opt-level = 3

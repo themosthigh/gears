@@ -139,7 +139,7 @@ mod tests {
     }
 
     fn req(cursor: Option<String>) -> PageRequest {
-        PageRequest { cursor, limit: 30 }
+        PageRequest { cursor, limit: 30, refresh: false }
     }
 
     #[tokio::test]

@@ -109,3 +109,19 @@ fn participants_are_first_names_with_me() {
     ];
     assert_eq!(participants(&who, "me@gmail.com"), "Ana, me");
 }
+
+#[test]
+fn a_lite_row_has_no_snippet_and_the_snippet_fetch_supplies_it() {
+    let m = build(Style::QuotedPrintable, &mut rng(8));
+    let full = m.summary_fetch(5);
+
+    // The lite answer carries the headers only.
+    let lite = RawFetch { text: Vec::new(), ..full.clone() };
+    let s = summary(&lite, "INBOX");
+    assert_eq!((s.subject.as_str(), s.snippet.as_str()), (m.subject.as_str(), ""));
+
+    // The snippet answer decodes the prefix with the headers it asked for.
+    let late = snippet_of(&full);
+    assert_eq!(late, summary(&full, "INBOX").snippet);
+    assert!(late.starts_with(&first_words(&m.text, 4)));
+}

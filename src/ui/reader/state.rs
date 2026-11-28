@@ -28,6 +28,8 @@ pub struct MessageView {
     pub(super) read_only: bool,
     /// Reply was asked for before the message finished loading.
     pub(super) pending_focus: bool,
+    /// What the cards currently show; an identical answer does not redraw them.
+    pub(super) shown: Option<Message>,
 }
 
 #[allow(clippy::large_enum_variant)]
@@ -97,7 +99,15 @@ impl MessageView {
         let (Some(acct), Some(cur)) = (self.account.clone(), self.current.clone()) else { return };
         self.state = State::Loading;
 
+        self.shown = None;
+
+        // Saved copy first (instant, maybe out of date), then the server's.
         let source = self.source.clone();
-        sender.oneshot_command(async move { Cmd::Loaded(cur.id.clone(), source.message(&acct, &cur.id).await) });
+        sender.command(move |out, _| async move {
+            if let Some(saved) = source.cached_message(&acct, &cur.id).await {
+                out.emit(Cmd::Loaded(cur.id.clone(), Ok(saved)));
+            }
+            out.emit(Cmd::Loaded(cur.id.clone(), source.message(&acct, &cur.id).await));
+        });
     }
 }

@@ -42,6 +42,27 @@ pub trait MailSource: Send + Sync {
 
     async fn message(&self, acct: &Account, id: &str) -> anyhow::Result<Message>;
 
+    /// What the source already has locally, answered instantly and possibly
+    /// out of date (a cache). `None` when it has nothing, which is also the
+    /// answer of sources without a cache. The authoritative methods above
+    /// stay the source of truth: their answer replaces these.
+    async fn cached_folders(&self, _acct: &Account) -> Option<Vec<Folder>> {
+        None
+    }
+
+    async fn cached_unread_counts(&self, _acct: &Account) -> Option<HashMap<String, u32>> {
+        None
+    }
+
+    /// The same request as [`Self::messages`], answered from local data only.
+    async fn cached_messages(&self, _acct: &Account, _folder: &str, _page: PageRequest, _query: MailQuery) -> Option<Page<MessageSummary>> {
+        None
+    }
+
+    async fn cached_message(&self, _acct: &Account, _id: &str) -> Option<Message> {
+        None
+    }
+
     /// True when `apply` and `send` can never succeed; the UI disables them.
     fn read_only(&self) -> bool {
         false

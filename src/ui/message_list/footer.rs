@@ -30,6 +30,12 @@ impl Footer {
         spinner.set_spinning(true);
         root.add_named(&centered(&spinner), Some("loading"));
 
+        // Saved rows are showing; this is a hint, not a loader.
+        let updating = gtk::Label::new(Some("Updating…"));
+        updating.add_css_class("dim-label");
+        updating.add_css_class("caption");
+        root.add_named(&centered(&updating), Some("updating"));
+
         let end = gtk::Label::new(Some("No more messages"));
         end.add_css_class("dim-label");
         end.add_css_class("caption");
@@ -54,6 +60,7 @@ impl Footer {
         self.root.set_visible_child_name(match state {
             FooterState::Hidden => "hidden",
             FooterState::Loading => "loading",
+            FooterState::Updating => "updating",
             FooterState::End => "end",
             FooterState::Failed => "failed",
             FooterState::More => "more",

@@ -5,9 +5,11 @@ mod actions;
 mod bulk;
 mod context_menu;
 mod filter;
+mod first_page;
 mod menu_popover;
 mod footer;
 mod helpers;
+mod loading;
 mod paging;
 mod reconcile;
 mod row;
@@ -31,6 +33,7 @@ use crate::mail::MailSource;
 use filter::FilterSwitcher;
 use state::Cmd;
 
+pub use paging::OFFLINE_TOAST;
 pub use state::{MessageList, Msg, Out};
 
 #[relm4::component(pub)]

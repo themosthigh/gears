@@ -9,6 +9,7 @@ fn q(filter: Filter, text: &str) -> MailQuery {
 fn builds_each_filter() {
     let raw = TextMode::GmailRaw;
     assert_eq!(criteria(&[], &q(Filter::All, ""), raw), "ALL");
+    assert_eq!(criteria(&[], &q(Filter::Read, ""), raw), "SEEN");
     assert_eq!(criteria(&[], &q(Filter::Unread, ""), raw), "UNSEEN");
     assert_eq!(criteria(&[], &q(Filter::Starred, ""), raw), "FLAGGED");
 }

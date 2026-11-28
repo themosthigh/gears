@@ -139,7 +139,7 @@ async fn with_threads(
     Ok(())
 }
 
-async fn senders_of(c: &mut Ctx<'_>, uids: &[u32]) -> Result<HashMap<u32, (String, String)>, MailError> {
+pub(super) async fn senders_of(c: &mut Ctx<'_>, uids: &[u32]) -> Result<HashMap<u32, (String, String)>, MailError> {
     let mut out = HashMap::new();
     for f in c.session.uid_fetch(uids, FetchItems::Senders).await? {
         out.insert(f.uid, sender_of(&f));

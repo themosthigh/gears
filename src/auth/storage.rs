@@ -53,7 +53,7 @@ fn scope_key(scopes: &[&str]) -> String {
 /// Stable, filename-safe tag for an email (FNV-1a, 64 bit).
 // NOTE: not cryptographic; it only keeps emails out of file names. The plan
 // asked for a SHA-256 prefix, but that needs a new direct dependency.
-fn file_tag(email: &str) -> String {
+pub fn file_tag(email: &str) -> String {
     let mut h: u64 = 0xcbf29ce484222325;
     for b in email.trim().to_lowercase().bytes() {
         h = (h ^ u64::from(b)).wrapping_mul(0x100000001b3);

@@ -16,6 +16,11 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 use yup_oauth2::error::AuthErrorCode;
 
+// NOTE: the cache module names its per-account files the same way tokens are
+// named, and creates its directories with the same permissions.
+pub(crate) use crypto::ensure_private_dir;
+pub(crate) use storage::{data_dir, file_tag};
+
 #[allow(unused_imports)]
 pub use session::access_token;
 pub use session::{ active, restore, set_active, sign_in, sign_out};

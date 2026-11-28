@@ -28,13 +28,13 @@ impl MessageList {
                 self.search_open = false;
                 self.selected = None;
                 w.search.set_text("");
-                self.reset(sender);
+                self.restart(sender, false);
 
                 // Needed by "Move to".
                 let source = self.source.clone();
                 sender.oneshot_command(async move { Cmd::Folders(account.email.clone(), source.folders(&account).await) });
             }
-            Msg::Refresh => self.reset(sender),
+            Msg::Refresh => self.restart(sender, true),
             Msg::SearchToggled(open) => {
                 // NOTE: search is unavailable while rows are selected.
                 if open && !self.selection.is_empty() {
@@ -129,8 +129,13 @@ impl MessageList {
 
     pub(super) fn handle_cmd(&mut self, cmd: Cmd, sender: &ComponentSender<Self>) {
         match cmd {
+            Cmd::Cached(epoch, page) => {
+                if !self.on_cached(epoch, page, sender) {
+                    return;
+                }
+            }
             Cmd::Page(epoch, res) => {
-                if !self.on_page(epoch, res) {
+                if !self.on_page(epoch, res, sender) {
                     return;
                 }
                 self.auto_fill(sender);

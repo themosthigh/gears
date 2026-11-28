@@ -20,6 +20,7 @@ use relm4::prelude::*;
 use tokio_util::sync::CancellationToken;
 
 use crate::auth::{self, Account, AuthError};
+use crate::cache::{CacheHub, CachedSource};
 use crate::mail::{ImapSource, MailSource, SampleSource};
 use pages::mailbox::{self, Mailbox};
 use pages::sign_in::{self, SignInPages};
@@ -33,6 +34,8 @@ pub struct App {
     cancel: Option<CancellationToken>,
     signin: Controller<SignInPages>,
     mailbox: Controller<Mailbox>,
+    /// The saved-mail databases; wiped when an account is removed.
+    hub: Arc<CacheHub>,
 }
 
 #[relm4::component(pub)]
@@ -62,7 +65,14 @@ impl Component for App {
 
         // Real Gmail (read-only) by default; generated mail for development.
         let sample = std::env::var("GEARS_SAMPLE_DATA").is_ok_and(|v| v == "1");
-        let source: Arc<dyn MailSource> = if sample { Arc::new(SampleSource) } else { Arc::new(ImapSource::new()) };
+        // NOTE: the cache wraps the IMAP source only; generated mail has nothing to save.
+        let hub = Arc::new(CacheHub::standard());
+        let source: Arc<dyn MailSource> = if sample {
+            Arc::new(SampleSource)
+        } else {
+            let imap = Arc::new(ImapSource::new());
+            Arc::new(CachedSource::new(imap.clone(), imap, hub.clone()))
+        };
 
         let signin = SignInPages::builder().launch(()).forward(sender.input_sender(), |o| match o {
             sign_in::Out::SignIn => Msg::SignIn,
@@ -79,14 +89,25 @@ impl Component for App {
             cancel: None,
             signin,
             mailbox,
+            hub: hub.clone(),
         };
         let widgets = view_output!();
 
         let mb = model.mailbox.sender().clone();
-        header::install(&root, move || mb.emit(mailbox::Msg::FocusSearch));
+        let input = sender.input_sender().clone();
+        header::install(&root, move || mb.emit(mailbox::Msg::FocusSearch), move || input.emit(Msg::ClearCache));
 
         // Silent attempt; never opens a browser.
-        sender.oneshot_command(async { Cmd::Restored(auth::restore().await) });
+        sender.oneshot_command(async move {
+            let restored = auth::restore().await;
+            // Caches of accounts that are gone (an interrupted removal) are dropped.
+            if let Ok(list) = &restored
+                && let Err(e) = hub.sweep_orphans(list).await
+            {
+                tracing::warn!(error = %e, "could not sweep old caches");
+            }
+            Cmd::Restored(restored)
+        });
 
         ComponentParts { model, widgets }
     }
@@ -110,8 +131,17 @@ impl Component for App {
                 auth::set_active(&a);
                 self.active = Some(a);
             }
+            Msg::ClearCache => {
+                let hub = self.hub.clone();
+                sender.oneshot_command(async move { Cmd::Cleared(hub.clear_all().await) });
+            }
             Msg::Mailbox(mailbox::Out::Remove(a)) => {
+                let hub = self.hub.clone();
                 sender.oneshot_command(async move {
+                    // The saved mail goes first and even when revoking the grant fails.
+                    if let Err(e) = hub.wipe(&a).await {
+                        tracing::warn!(error = %e, "could not wipe the saved mail");
+                    }
                     let res = auth::sign_out(&a).await;
                     Cmd::Removed(a, res)
                 });
@@ -153,6 +183,7 @@ impl Component for App {
                 self.enter_mailbox();
             }
             Cmd::Removed(_, Err(e)) => self.set_phase(Phase::Failed(e.to_string())),
+            Cmd::Cleared(res) => self.mailbox.emit(mailbox::Msg::CacheCleared(res.is_ok())),
         }
     }
 }

@@ -45,3 +45,20 @@ fn the_envelope_is_a_fallback_for_sender_and_subject() {
     let from = f.env_from.unwrap();
     assert_eq!((from.name.as_deref(), from.email.as_str()), (Some("Ann"), "ann@x.io"));
 }
+
+#[test]
+fn a_membership_answer_carries_only_uid_and_thread() {
+    // NOTE: ids come from the fake generator in `fixtures`; the thread is a decimal u64 above i64::MAX.
+    let f = fetch(b"* 9 FETCH (UID 31877 X-GM-THRID 18446744073709551000)\r\n");
+    assert_eq!((f.uid, f.thrid), (31877, Some(18_446_744_073_709_551_000)));
+    assert!(f.header.is_empty() && f.text.is_empty() && f.msgid.is_none());
+}
+
+#[test]
+fn a_lite_summary_has_headers_and_no_text() {
+    let line = b"* 2 FETCH (UID 8 FLAGS () X-GM-THRID 55 X-GM-MSGID 66 BODY[HEADER.FIELDS (FROM TO)] {23}\r\nFrom: ana@example.com\r\n)\r\n";
+    let f = fetch(line);
+    assert_eq!((f.uid, f.thrid, f.msgid), (8, Some(55), Some(66)));
+    assert_eq!(f.header, b"From: ana@example.com\r\n");
+    assert!(f.text.is_empty());
+}

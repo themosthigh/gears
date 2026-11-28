@@ -23,6 +23,7 @@ mod search;
 mod session;
 mod snippet;
 mod summary;
+mod sync_ops;
 mod threads;
 mod transport;
 
@@ -37,6 +38,7 @@ use futures::FutureExt;
 
 use super::{BulkAction, Folder, MailError, MailQuery, MailSource, Message, MessageSummary, Page, PageRequest, ThreadMessage};
 use crate::auth::Account;
+pub(crate) use dates::list_parts;
 use cache::UidCache;
 use listing::PageArgs;
 use pool::Pool;

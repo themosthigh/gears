@@ -17,6 +17,9 @@ use super::transport::{self, RawSession};
 use crate::auth::Account;
 use crate::mail::MailError;
 
+mod items;
+mod probe;
+
 /// RFC 6154 special-use of a mailbox.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Special {
@@ -40,47 +43,7 @@ pub struct ListEntry {
     pub selectable: bool,
 }
 
-
-/// The fixed FETCH data item lists; callers cannot pass their own.
-#[derive(Clone, Copy, Debug)]
-pub enum FetchItems {
-    /// Flags, thread, envelope, a few headers and the start of the body.
-    Summary,
-    /// The whole message, for the reader.
-    Full,
-    /// Only who wrote it, for the participants of a thread.
-    Senders,
-    /// Just the Gmail ids and flags, to find an opened message's thread.
-    Ids,
-}
-
-impl FetchItems {
-    pub const fn items(self) -> &'static str {
-        match self {
-            Self::Summary => {
-                "(UID FLAGS INTERNALDATE ENVELOPE X-GM-THRID X-GM-MSGID \
-                 BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE CONTENT-TYPE CONTENT-TRANSFER-ENCODING MIME-VERSION)] \
-                 BODY.PEEK[TEXT]<0.400>)"
-            }
-            Self::Full => "(UID FLAGS INTERNALDATE X-GM-THRID X-GM-MSGID BODY.PEEK[])",
-            Self::Senders => "(UID FLAGS INTERNALDATE BODY.PEEK[HEADER.FIELDS (FROM)])",
-            Self::Ids => "(UID FLAGS INTERNALDATE X-GM-THRID X-GM-MSGID)",
-        }
-    }
-}
-
-/// `UID FETCH 1,2,3 (...)`.
-pub fn fetch_command(uids: &[u32], items: FetchItems) -> String {
-    let set: Vec<String> = uids.iter().map(u32::to_string).collect();
-    format!("UID FETCH {} {}", set.join(","), items.items())
-}
-
-/// Whether a FETCH data item list leaves the \Seen flag alone: every body
-/// section must be PEEK, and RFC822 / RFC822.TEXT (which set it) are out.
-pub fn is_peek_only(items: &str) -> bool {
-    let upper = items.to_ascii_uppercase();
-    !upper.contains("RFC822") && !upper.replace("BODY.PEEK[", "").contains("BODY[")
-}
+pub use items::{FetchItems, fetch_command, is_peek_only, range_command};
 
 fn special_of(attrs: &[NameAttribute<'_>]) -> Special {
     for a in attrs {
@@ -124,8 +87,7 @@ impl ReadOnlySession {
         Ok(out)
     }
 
-    /// Opens `mailbox` read-only. Cheap when it is already open and `fresh`
-    /// is false; `fresh` re-examines so new mail shows up on refresh.
+    /// Opens `mailbox` read-only; `fresh` re-examines it even when open.
     pub async fn examine(&mut self, mailbox: &str, fresh: bool) -> Result<(), MailError> {
         if !fresh && self.examined.as_deref() == Some(mailbox) {
             return Ok(());

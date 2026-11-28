@@ -42,6 +42,7 @@ pub fn criteria(view: &[String], q: &MailQuery, mode: TextMode) -> String {
 
     match q.filter {
         Filter::All => {}
+        Filter::Read => keys.push("SEEN".into()),
         Filter::Unread => keys.push("UNSEEN".into()),
         Filter::Starred => keys.push("FLAGGED".into()),
     }

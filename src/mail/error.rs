@@ -15,6 +15,9 @@ pub enum MailError {
     /// The grant was revoked or the token was refused.
     AuthExpired,
     NotFound,
+    /// The server did not answer in time; saved mail is what is on screen.
+    /// Not fatal: the refresh goes on (or is retried) in the background.
+    Stale,
     /// The server refused or garbled a request. Carries no mail content.
     Protocol(String),
 }
@@ -42,6 +45,7 @@ impl fmt::Display for MailError {
             Self::Network(e) => write!(f, "Network problem: {e}"),
             Self::AuthExpired => write!(f, "Sign in again to keep reading this account"),
             Self::NotFound => write!(f, "That message or folder no longer exists"),
+            Self::Stale => write!(f, "Couldn't refresh; showing saved mail"),
             Self::Protocol(e) => write!(f, "The mail server said no: {e}"),
         }
     }

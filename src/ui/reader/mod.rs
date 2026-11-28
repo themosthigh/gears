@@ -164,6 +164,7 @@ impl Component for MessageView {
             reply,
             read_only,
             pending_focus: false,
+            shown: None,
         };
         let widgets = view_output!();
         model.reply.set_visible(false);

@@ -1,0 +1,118 @@
+// DUMMY
+//! `CachedSource`: a `MailSource` that serves from the cache first and keeps
+//! it in step with the server it wraps.
+//!
+//! WARN: no path from here reaches the server except through the wrapped
+//! source and the `MailboxSync` observer. `apply` and `send` are delegated
+//! to the wrapped (read-only) source, so they fail with `MailError::ReadOnly`
+//! and never touch the database.
+
+mod list;
+mod read;
+mod refresh;
+mod sidebar;
+mod tail;
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Duration;
+
+use async_trait::async_trait;
+
+use super::backfill;
+use super::hub::CacheHub;
+use super::store::Store;
+use crate::auth::Account;
+use crate::mail::{BulkAction, Folder, MailQuery, MailSource, MailboxSync, Message, MessageSummary, Page, PageRequest, ThreadMessage};
+
+pub struct CachedSource {
+    inner: Arc<dyn MailSource>,
+    sync: Arc<dyn MailboxSync>,
+    hub: Arc<CacheHub>,
+    /// Pause between backfill chunks.
+    pace: Duration,
+    /// How long a first page waits for the sync before using saved mail.
+    sync_timeout: Duration,
+}
+
+impl CachedSource {
+    pub fn new(inner: Arc<dyn MailSource>, sync: Arc<dyn MailboxSync>, hub: Arc<CacheHub>) -> Self {
+        Self { inner, sync, hub, pace: backfill::PACE, sync_timeout: super::sync::SYNC_TIMEOUT }
+    }
+
+    #[cfg(test)]
+    pub fn with_pace(mut self, pace: Duration) -> Self {
+        self.pace = pace;
+        self
+    }
+
+    #[cfg(test)]
+    pub fn with_sync_timeout(mut self, timeout: Duration) -> Self {
+        self.sync_timeout = timeout;
+        self
+    }
+
+    /// The account's store. A cache that cannot open is logged and skipped:
+    /// the source then behaves like the one it wraps.
+    async fn store(&self, acct: &Account) -> Option<Arc<Store>> {
+        match self.hub.store(acct).await {
+            Ok(s) => Some(s),
+            Err(e) => {
+                tracing::warn!(error = %e, "cache unavailable");
+                None
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl MailSource for CachedSource {
+    async fn folders(&self, acct: &Account) -> anyhow::Result<Vec<Folder>> {
+        self.folders_through(acct).await
+    }
+
+    async fn unread_counts(&self, acct: &Account) -> anyhow::Result<HashMap<String, u32>> {
+        self.counts_through(acct).await
+    }
+
+    async fn messages(&self, acct: &Account, folder: &str, page: PageRequest, query: MailQuery) -> anyhow::Result<Page<MessageSummary>> {
+        self.page_through(acct, folder, page, query).await
+    }
+
+    async fn apply(&self, acct: &Account, ids: &[String], action: &BulkAction) -> anyhow::Result<()> {
+        self.inner.apply(acct, ids, action).await
+    }
+
+    async fn send(&self, acct: &Account, message_id: &str, body: &str) -> anyhow::Result<ThreadMessage> {
+        self.inner.send(acct, message_id, body).await
+    }
+
+    async fn message(&self, acct: &Account, id: &str) -> anyhow::Result<Message> {
+        self.message_through(acct, id).await
+    }
+
+    async fn cached_folders(&self, acct: &Account) -> Option<Vec<Folder>> {
+        self.saved_folders(acct).await
+    }
+
+    async fn cached_unread_counts(&self, acct: &Account) -> Option<HashMap<String, u32>> {
+        let folders = self.saved_folders(acct).await?;
+        Some(folders.into_iter().map(|f| (f.id, f.unread)).collect())
+    }
+
+    async fn cached_messages(&self, acct: &Account, folder: &str, page: PageRequest, query: MailQuery) -> Option<Page<MessageSummary>> {
+        self.saved_page(acct, folder, page, query).await
+    }
+
+    async fn cached_message(&self, acct: &Account, id: &str) -> Option<Message> {
+        self.saved_message(acct, id).await
+    }
+
+    fn read_only(&self) -> bool {
+        self.inner.read_only()
+    }
+
+    fn server_side_filters(&self) -> bool {
+        self.inner.server_side_filters()
+    }
+}

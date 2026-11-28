@@ -9,6 +9,7 @@ use relm4::prelude::*;
 use super::actions::{self, Act};
 use super::filter::{self, FilterSwitcher};
 use super::footer::Footer;
+use super::paging::PAGE_SIZE;
 use super::toolbar::SelectionToolbar;
 use super::state::{Load, MessageList};
 use crate::mail::{BulkAction, Filter, MailQuery, MailSource, MessageSummary};
@@ -85,12 +86,25 @@ impl MessageList {
 
     /// Back to the first page, dropping rows, selection and pending undos.
     pub(super) fn reset(&mut self, sender: &ComponentSender<Self>) {
-        self.selection.clear();
-        self.all.clear();
+        self.restart(sender, false);
+    }
+
+    /// [`Self::reset`]; `refresh` makes the server be asked even if it was just.
+    pub(super) fn restart(&mut self, sender: &ComponentSender<Self>, refresh: bool) {
         self.ops.clear();
-        self.load = Load::Loading;
-        self.dirty = true;
-        self.pager.reset();
+
+        // NOTE: a refresh of a list that is one page long keeps its rows: the
+        // answer is compared with them and only differences are applied.
+        let keep = refresh && matches!(self.load, Load::Ready) && !self.all.is_empty() && self.all.len() <= PAGE_SIZE;
+        if keep {
+            self.pager.refresh_keeping_rows();
+        } else {
+            self.selection.clear();
+            self.all.clear();
+            self.load = Load::Loading;
+            self.dirty = true;
+            if refresh { self.pager.refresh() } else { self.pager.reset() }
+        }
         self.load_more(sender, false);
     }
 

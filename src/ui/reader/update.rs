@@ -6,6 +6,7 @@ use relm4::gtk::prelude::*;
 use relm4::prelude::*;
 
 use crate::mail::MailError;
+use crate::ui::message_list::OFFLINE_TOAST;
 use super::state::{Cmd, MessageView, Msg, Out, State};
 use super::{thread, MessageViewWidgets};
 
@@ -24,12 +25,14 @@ impl MessageView {
                 self.current = Some(summary);
                 // TODO: keep one draft per thread instead of dropping it.
                 self.reply.reset();
+                self.shown = None;
                 self.pending_focus = false;
                 self.load(sender);
             }
             Msg::Clear => {
                 self.current = None;
                 self.thread.clear();
+                self.shown = None;
                 self.reply.reset();
                 self.state = State::Empty;
             }
@@ -77,10 +80,26 @@ impl MessageView {
                     return;
                 }
                 match res {
+                    // The saved copy and the server's agree: nothing to redraw.
+                    Ok(m) if self.shown.as_ref() == Some(&m) => {}
                     Ok(m) => {
+                        // A saved copy is on screen: keep the reading position through the redraw.
+                        let kept = self.shown.is_some().then(|| widgets.scroller.vadjustment().value());
                         thread::render(&widgets.subject, &widgets.thread_box, &m);
-                        self.thread = m.thread;
+                        if let Some(at) = kept {
+                            restore_scroll(&widgets.scroller, at);
+                        }
+                        self.thread = m.thread.clone();
+                        self.shown = Some(m);
                         self.state = State::Showing;
+                    }
+                    // A saved copy is on screen: keep it and say why it may be stale.
+                    Err(e) if matches!(self.state, State::Showing) && self.shown.is_some() => {
+                        let text = match MailError::of(&e) {
+                            Some(MailError::Network(_)) => OFFLINE_TOAST.to_string(),
+                            _ => e.to_string(),
+                        };
+                        let _ = sender.output(Out::Toast(text));
                     }
                     Err(e) => self.state = State::Failed(e.to_string()),
                 }
@@ -115,6 +134,12 @@ impl MessageView {
             }
         }
     }
+}
+
+/// Puts the reading position back once layout has the cards again.
+fn restore_scroll(scroller: &gtk::ScrolledWindow, at: f64) {
+    let adj = scroller.vadjustment();
+    gtk::glib::idle_add_local_once(move || adj.set_value(at));
 }
 
 /// Brings the newest card into view once layout has made room for it.

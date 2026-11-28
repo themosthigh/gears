@@ -8,17 +8,8 @@ use super::raw::RawFetch;
 use super::snippet;
 use crate::mail::MessageSummary;
 
-/// Id of a message in the UI: the mailbox it was listed in and its UID.
-/// The UID alone is not enough: UIDs only mean something inside one mailbox.
-pub fn message_id(mailbox: &str, uid: u32) -> String {
-    format!("{mailbox}#{uid}")
-}
-
-/// Splits a [`message_id`]; `None` for anything else.
-pub fn split_id(id: &str) -> Option<(&str, u32)> {
-    let (mailbox, uid) = id.rsplit_once('#')?;
-    Some((mailbox, uid.parse().ok().filter(|u| *u != 0)?))
-}
+// NOTE: the cache builds and splits the same ids, so they live in `mail::ids`.
+pub use crate::mail::ids::{message_id, split_id};
 
 /// Display name and address of the first sender of a parsed message.
 pub fn sender(m: &Message<'_>, f: &RawFetch) -> (String, String) {
@@ -68,20 +59,30 @@ pub fn subject(m: &Message<'_>, f: &RawFetch) -> String {
     m.subject().map(str::to_string).or_else(|| f.env_subject.clone()).filter(|s| !s.trim().is_empty()).unwrap_or_else(|| "(no subject)".into())
 }
 
-/// A row from a [`FetchItems::Summary`](super::session::FetchItems) answer.
-/// Thread data is filled in afterwards.
-pub fn summary(f: &RawFetch, mailbox: &str) -> MessageSummary {
-    // The header block and the body prefix are parsed as one message, so the
-    // Content-Type / Content-Transfer-Encoding headers decode the prefix.
+/// The header block and the body prefix as one message, so the
+/// Content-Type / Content-Transfer-Encoding headers decode the prefix.
+fn joined(f: &RawFetch) -> Vec<u8> {
     let mut raw = f.header.clone();
     while raw.ends_with(b"\r\n") {
         raw.truncate(raw.len() - 2);
     }
     raw.extend_from_slice(b"\r\n\r\n");
     raw.extend_from_slice(&f.text);
+    raw
+}
 
+/// A row from a [`FetchItems::Summary`](super::session::FetchItems) answer
+/// (the snippet is empty for a lite one). Thread data is filled in afterwards.
+pub fn summary(f: &RawFetch, mailbox: &str) -> MessageSummary {
+    let raw = joined(f);
     let parsed = MessageParser::default().parse(&raw);
     from_parsed(parsed.as_ref(), f, mailbox, preview)
+}
+
+/// The snippet alone, from a [`FetchItems::Snippet`](super::session::FetchItems) answer.
+pub fn snippet_of(f: &RawFetch) -> String {
+    let raw = joined(f);
+    MessageParser::default().parse(&raw).map(|m| preview(&m)).unwrap_or_default()
 }
 
 /// Shared by the list (partial message) and the reader (whole message).

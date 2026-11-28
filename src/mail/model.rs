@@ -1,6 +1,8 @@
 // DUMMY
 //! Plain data the UI renders. No widget or protocol types in here.
 
+use serde::{Deserialize, Serialize};
+
 /// A sidebar entry: smart view (All Mail, Inbox, Today, Starred) or folder.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Folder {
@@ -10,7 +12,7 @@ pub struct Folder {
     pub unread: u32,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct MessageSummary {
     pub id: String,
     /// Display name of the sender.
@@ -30,7 +32,7 @@ pub struct MessageSummary {
     pub participants: String,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Message {
     pub summary: MessageSummary,
     pub to: String,
@@ -43,7 +45,7 @@ pub struct Message {
 }
 
 /// One message inside a conversation.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ThreadMessage {
     pub id: String,
     pub from: String,
@@ -77,6 +79,7 @@ pub enum BulkAction {
 pub enum Filter {
     #[default]
     All,
+    Read,
     Unread,
     Starred,
 }
@@ -95,6 +98,9 @@ pub struct PageRequest {
     /// Opaque; `None` means the first page.
     pub cursor: Option<String>,
     pub limit: usize,
+    /// The user asked to refresh: a source with a cache must ask the server
+    /// even if it synced a moment ago.
+    pub refresh: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]

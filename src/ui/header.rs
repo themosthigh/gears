@@ -11,6 +11,7 @@ use super::dialogs::about;
 new_action_group!(WinActions, "win");
 new_stateless_action!(AboutAction, WinActions, "about");
 new_stateless_action!(SearchAction, WinActions, "search");
+new_stateless_action!(ClearCacheAction, WinActions, "clear-cache");
 
 new_action_group!(AppActions, "app");
 new_stateless_action!(QuitAction, AppActions, "quit");
@@ -19,14 +20,15 @@ new_stateless_action!(QuitAction, AppActions, "quit");
 /// accelerators registered in [`install`].
 pub fn primary_menu() -> gio::Menu {
     let menu = gio::Menu::new();
+    menu.append(Some("Clear Saved Mail"), Some("win.clear-cache"));
     menu.append(Some("About Gears"), Some("win.about"));
     menu.append(Some("Quit"), Some("app.quit"));
     menu
 }
 
-/// Registers `win.about`, `win.search` and `app.quit` plus their shortcuts.
-/// `on_search` runs for Ctrl+F.
-pub fn install(window: &adw::ApplicationWindow, on_search: impl Fn() + 'static) {
+/// Registers `win.about`, `win.search`, `win.clear-cache` and `app.quit` plus
+/// their shortcuts. `on_search` runs for Ctrl+F, `on_clear` for "Clear Saved Mail".
+pub fn install(window: &adw::ApplicationWindow, on_search: impl Fn() + 'static, on_clear: impl Fn() + 'static) {
     let app = relm4::main_application();
 
     let mut app_group = RelmActionGroup::<AppActions>::new();
@@ -41,6 +43,7 @@ pub fn install(window: &adw::ApplicationWindow, on_search: impl Fn() + 'static) 
     let parent = window.clone();
     win_group.add_action(RelmAction::<AboutAction>::new_stateless(move |_| about::show(&parent)));
     win_group.add_action(RelmAction::<SearchAction>::new_stateless(move |_| on_search()));
+    win_group.add_action(RelmAction::<ClearCacheAction>::new_stateless(move |_| on_clear()));
     win_group.register_for_widget(window);
 
     app.set_accelerators_for_action::<QuitAction>(&["<Control>q"]);

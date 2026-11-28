@@ -2,10 +2,7 @@
 //! Progressive loading: the cursor chain, the generation guard and the
 //! scroll trigger, kept free of widgets so they can be unit-tested.
 
-use relm4::prelude::*;
-
-use super::state::{Cmd, Load, MessageList};
-use crate::mail::{MessageSummary, Page, PageRequest};
+use crate::mail::{MailError, MessageSummary, Page, PageRequest};
 
 /// Rows requested per page.
 pub const PAGE_SIZE: usize = 30;
@@ -18,19 +15,29 @@ pub const MAX_AUTO_PAGES: u32 = 8;
 pub enum FooterState {
     Hidden,
     Loading,
+    /// Saved rows are on screen while the server's answer is on its way.
+    Updating,
     End,
     Failed,
     /// Auto-loading stopped; the user can continue by hand.
     More,
 }
 
-/// Result of [`Pager::arrive`].
+/// Shown when the server cannot be reached but saved rows are on screen.
+pub const OFFLINE_TOAST: &str = "Can't reach Gmail. Showing saved mail.";
+
+/// Result of [`Pager::arrive`] and [`Pager::arrive_cached`].
 #[derive(Debug)]
 pub enum Arrived {
     /// Belongs to a previous view, account or search; drop it.
     Stale,
+    /// Rows to append to the list.
     Items(Vec<MessageSummary>),
+    /// The server's first page: it replaces the saved rows shown so far.
+    Replace(Vec<MessageSummary>),
     Failed(String),
+    /// The server failed but saved rows stay; the text is for a toast.
+    Kept(String),
 }
 
 #[derive(Default)]
@@ -41,12 +48,30 @@ pub struct Pager {
     failed: bool,
     done: bool,
     streak: u32,
+    /// Rows from the cache are on screen and the server has not answered yet.
+    provisional: bool,
+    /// The next first page must reach the server even if a sync just ran.
+    refresh: bool,
 }
 
 impl Pager {
     /// Starts over at the first page; answers for older generations are ignored.
     pub fn reset(&mut self) {
         *self = Pager { epoch: self.epoch + 1, ..Pager::default() };
+    }
+
+    /// Like [`Self::reset`], for the refresh button.
+    pub fn refresh(&mut self) {
+        self.reset();
+        self.refresh = true;
+    }
+
+    /// [`Self::refresh`] while the rows of the first page stay on screen: they
+    /// count as saved rows, so the answer is compared with them instead of
+    /// replacing a list that was blanked out.
+    pub fn refresh_keeping_rows(&mut self) {
+        self.refresh();
+        self.provisional = true;
     }
 
     pub fn generation(&self) -> u64 {
@@ -64,15 +89,30 @@ impl Pager {
         if self.loading || self.done || (auto && (self.failed || self.streak >= MAX_AUTO_PAGES)) {
             return None;
         }
+        // A retry of a failed first page is a refresh too.
+        let refresh = std::mem::take(&mut self.refresh) || (self.failed && self.next.is_none());
         self.loading = true;
         self.failed = false;
         self.streak = if auto { self.streak + 1 } else { 0 };
-        Some((self.epoch, PageRequest { cursor: self.next.clone(), limit: PAGE_SIZE }))
+        Some((self.epoch, PageRequest { cursor: self.next.clone(), limit: PAGE_SIZE, refresh }))
     }
 
     /// The user scrolled: automatic loading may continue.
     pub fn user_scrolled(&mut self) {
         self.streak = 0;
+    }
+
+    /// Saved rows for the first page, which arrive before the server's. An
+    /// empty or missing page is not shown: it would look like an empty mailbox.
+    pub fn arrive_cached(&mut self, epoch: u64, page: Option<Page<MessageSummary>>) -> Arrived {
+        match page {
+            _ if epoch != self.epoch => Arrived::Stale,
+            Some(p) if !p.items.is_empty() && self.loading && self.next.is_none() && !self.provisional => {
+                self.provisional = true;
+                Arrived::Items(p.items)
+            }
+            _ => Arrived::Items(vec![]),
+        }
     }
 
     pub fn arrive(&mut self, epoch: u64, res: anyhow::Result<Page<MessageSummary>>) -> Arrived {
@@ -84,17 +124,24 @@ impl Pager {
             Ok(page) => {
                 self.done = page.next.is_none();
                 self.next = page.next;
-                Arrived::Items(page.items)
+                if std::mem::take(&mut self.provisional) { Arrived::Replace(page.items) } else { Arrived::Items(page.items) }
             }
             Err(e) => {
                 self.failed = true;
-                Arrived::Failed(e.to_string())
+                // NOTE: stays provisional, so a retry's answer replaces the saved rows.
+                match (self.provisional, MailError::of(&e)) {
+                    (true, Some(MailError::Network(_))) => Arrived::Kept(OFFLINE_TOAST.into()),
+                    (true, _) => Arrived::Kept(e.to_string()),
+                    (false, _) => Arrived::Failed(e.to_string()),
+                }
             }
         }
     }
 
     pub fn footer(&self, has_rows: bool) -> FooterState {
-        if self.loading {
+        if self.loading && self.provisional {
+            FooterState::Updating
+        } else if self.loading {
             FooterState::Loading
         } else if self.failed {
             FooterState::Failed
@@ -112,44 +159,6 @@ impl Pager {
 /// never "near", so a hidden list cannot trigger loads.
 pub fn near_bottom(value: f64, page: f64, upper: f64) -> bool {
     page > 0.0 && upper - (value + page) <= 1.5 * page
-}
-
-impl MessageList {
-    /// Requests the next page unless one is pending or the list ended.
-    pub(super) fn load_more(&mut self, sender: &ComponentSender<Self>, auto: bool) {
-        let Some(acct) = self.account.clone() else { return };
-        let Some((epoch, req)) = self.pager.request(auto) else { return };
-
-        let (view, source, query) = (self.view.clone(), self.source.clone(), self.source_query());
-        sender.oneshot_command(async move { Cmd::Page(epoch, source.messages(&acct, &view, req, query).await) });
-    }
-
-    /// NOTE: with server side filters (IMAP) every page is already filtered
-    /// and searched over the whole mailbox. Otherwise only loaded rows are
-    /// filtered locally, so a filter that leaves nothing visible keeps paging
-    /// (up to [`MAX_AUTO_PAGES`]) to let the list fill up.
-    pub(super) fn auto_fill(&mut self, sender: &ComponentSender<Self>) {
-        if matches!(self.load, Load::Ready) && self.visible().is_empty() {
-            self.load_more(sender, true);
-        }
-    }
-
-    /// Applies a page answer; returns false when it was stale.
-    pub(super) fn on_page(&mut self, epoch: u64, res: anyhow::Result<Page<MessageSummary>>) -> bool {
-        let first = matches!(self.load, Load::Loading);
-        match self.pager.arrive(epoch, res) {
-            Arrived::Stale => return false,
-            Arrived::Items(items) => {
-                self.all.extend(items);
-                self.load = Load::Ready;
-                self.dirty = true;
-            }
-            // A failed first page replaces the list; later ones only the footer.
-            Arrived::Failed(e) if first => self.load = Load::Failed(e),
-            Arrived::Failed(_) => {}
-        }
-        true
-    }
 }
 
 #[cfg(test)]

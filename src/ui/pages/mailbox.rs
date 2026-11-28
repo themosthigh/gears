@@ -13,7 +13,7 @@ use relm4::prelude::*;
 use crate::auth::Account;
 use crate::mail::MailSource;
 use crate::ui::components::toast;
-use super::breakpoints;
+use super::{breakpoints, cache_notice};
 use crate::ui::dialogs::remove_account;
 use crate::ui::message_list::{self, MessageList};
 use crate::ui::reader::{self, MessageView};
@@ -42,6 +42,7 @@ pub enum Msg {
     List(message_list::Out),
     Reader(reader::Out),
     RemoveConfirmed(Account),
+    CacheCleared(bool),
 }
 
 #[derive(Debug)]
@@ -138,6 +139,7 @@ impl Component for Mailbox {
                 self.show_view("inbox", "Inbox");
             }
             Msg::FocusSearch => self.list.emit(message_list::Msg::OpenSearch),
+            Msg::CacheCleared(ok) => cache_notice::show(&widgets.toasts, &self.list, ok),
 
             Msg::Sidebar(sidebar::Out::ViewSelected { id, name }) => {
                 self.show_view(&id, &name);
@@ -151,16 +153,12 @@ impl Component for Mailbox {
                 self.active = Some(a.clone());
                 let _ = sender.output(Out::Switched(a));
             }
-            Msg::Sidebar(sidebar::Out::AddAccount) => {
-                let _ = sender.output(Out::AddAccount);
-            }
+            Msg::Sidebar(sidebar::Out::AddAccount) => drop(sender.output(Out::AddAccount)),
             Msg::Sidebar(sidebar::Out::RemoveAccount(a)) => {
                 let (s, acct) = (sender.clone(), a.clone());
                 remove_account::confirm(root, &a.email, move || s.input(Msg::RemoveConfirmed(acct.clone())));
             }
-            Msg::RemoveConfirmed(a) => {
-                let _ = sender.output(Out::Remove(a));
-            }
+            Msg::RemoveConfirmed(a) => drop(sender.output(Out::Remove(a))),
 
             Msg::List(message_list::Out::ToggleSidebar) => {
                 widgets.outer.set_show_sidebar(!widgets.outer.shows_sidebar());

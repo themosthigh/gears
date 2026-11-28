@@ -52,6 +52,8 @@ pub enum Out {
 
 #[derive(Debug)]
 pub enum Cmd {
+    /// The saved sidebar (with its saved unread counts), ahead of the fresh one.
+    Saved(String, Vec<Folder>),
     Folders(String, anyhow::Result<Vec<Folder>>),
     /// Unread count per folder id of the active account, filled in lazily.
     Counts(String, anyhow::Result<HashMap<String, u32>>),
@@ -77,20 +79,26 @@ impl Sidebar {
     pub(super) fn load(&self, sender: &ComponentSender<Self>) {
         if let Some(a) = self.active.clone() {
             let source = self.source.clone();
-            sender.oneshot_command(async move {
-                Cmd::Folders(a.email.clone(), source.folders(&a).await)
+            sender.command(move |out, _| async move {
+                if let Some(saved) = source.cached_folders(&a).await {
+                    out.emit(Cmd::Saved(a.email.clone(), saved));
+                }
+                out.emit(Cmd::Folders(a.email.clone(), source.folders(&a).await));
             });
         }
 
         // The active account's badge comes with its folder counts.
         for a in self.accounts.iter().filter(|a| Some(*a) != self.active.as_ref()).cloned() {
             let source = self.source.clone();
-            sender.oneshot_command(async move {
+            sender.command(move |out, _| async move {
+                if let Some(saved) = source.cached_unread_counts(&a).await {
+                    out.emit(Cmd::Unread(a.email.clone(), saved.get("all").copied().unwrap_or(0)));
+                }
                 let n = match source.unread_counts(&a).await {
                     Ok(c) => c.get("all").copied().unwrap_or(0),
                     Err(_) => 0,
                 };
-                Cmd::Unread(a.email, n)
+                out.emit(Cmd::Unread(a.email, n));
             });
         }
     }

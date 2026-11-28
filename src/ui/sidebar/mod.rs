@@ -144,10 +144,22 @@ impl Component for Sidebar {
         sender: ComponentSender<Self>,
         _root: &Self::Root,
     ) {
+        // NOTE: the saved sidebar is nearly always still right; an answer that
+        // changes nothing must not rebuild the lists (it would drop the selection).
+        let before = (self.folders.clone(), self.error.clone(), self.unread.clone());
         match cmd {
             // A late answer for a previously active account is ignored.
+            Cmd::Saved(email, f) if self.active.as_ref().is_some_and(|a| a.email == email) => {
+                self.unread.insert(email, f.iter().find(|x| x.id == "all").map_or(0, |x| x.unread));
+                self.folders = f;
+            }
+            Cmd::Saved(..) => {}
             Cmd::Folders(email, res) if self.active.as_ref().is_some_and(|a| a.email == email) => match res {
-                Ok(f) => {
+                Ok(mut f) => {
+                    // The listing carries no counts: keep the badges already shown.
+                    for new in f.iter_mut().filter(|n| n.unread == 0) {
+                        new.unread = self.folders.iter().find(|o| o.id == new.id).map_or(0, |o| o.unread);
+                    }
                     self.folders = f;
                     // The list shows first; the badges follow.
                     if let Some(a) = self.active.clone() {
@@ -173,6 +185,8 @@ impl Component for Sidebar {
             }
         }
         self.update_view(widgets, sender);
-        self.rebuild(widgets);
+        if before != (self.folders.clone(), self.error.clone(), self.unread.clone()) {
+            self.rebuild(widgets);
+        }
     }
 }

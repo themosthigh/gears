@@ -27,6 +27,7 @@ pub fn apply(all: &[MessageSummary], filter: Filter, query: &str) -> Vec<Message
     all.iter()
         .filter(|m| match filter {
             Filter::All => true,
+            Filter::Read => !m.unread,
             Filter::Unread => m.unread,
             Filter::Starred => m.starred,
         })
@@ -47,7 +48,10 @@ impl SimpleComponent for FilterSwitcher {
 
     fn init_root() -> Self::Root {
         let root = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-        root.set_halign(gtk::Align::Center);
+        // Fill the pane; homogeneous so the four buttons share the width evenly.
+        root.set_hexpand(true);
+        root.set_halign(gtk::Align::Fill);
+        root.set_homogeneous(true);
         root.set_margin_all(6);
         root.add_css_class("linked");
         root
@@ -56,8 +60,15 @@ impl SimpleComponent for FilterSwitcher {
     fn init(_: (), root: Self::Root, sender: ComponentSender<Self>) -> ComponentParts<Self> {
         let mut first: Option<gtk::ToggleButton> = None;
 
-        for (label, filter) in [("All", Filter::All), ("Unread", Filter::Unread), ("Starred", Filter::Starred)] {
+        let choices = [
+            ("All", Filter::All),
+            ("Read", Filter::Read),
+            ("Unread", Filter::Unread),
+            ("Starred", Filter::Starred),
+        ];
+        for (label, filter) in choices {
             let button = gtk::ToggleButton::with_label(label);
+            button.set_hexpand(true);
             match &first {
                 Some(f) => button.set_group(Some(f)),
                 None => {
@@ -115,6 +126,7 @@ mod tests {
             msg("C", "three", "x", true, true),
         ];
         assert_eq!(apply(&all, Filter::All, "").len(), 3);
+        assert_eq!(apply(&all, Filter::Read, "").len(), 1);
         assert_eq!(apply(&all, Filter::Unread, "").len(), 2);
         assert_eq!(apply(&all, Filter::Starred, "t").len(), 2);
         assert_eq!(apply(&all, Filter::Unread, "three").len(), 1);
