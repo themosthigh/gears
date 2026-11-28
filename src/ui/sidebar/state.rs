@@ -53,6 +53,8 @@ pub enum Out {
 #[derive(Debug)]
 pub enum Cmd {
     Folders(String, anyhow::Result<Vec<Folder>>),
+    /// Unread count per folder id of the active account, filled in lazily.
+    Counts(String, anyhow::Result<HashMap<String, u32>>),
     Unread(String, u32),
 }
 
@@ -80,11 +82,12 @@ impl Sidebar {
             });
         }
 
-        for a in self.accounts.clone() {
+        // The active account's badge comes with its folder counts.
+        for a in self.accounts.iter().filter(|a| Some(*a) != self.active.as_ref()).cloned() {
             let source = self.source.clone();
             sender.oneshot_command(async move {
-                let n = match source.folders(&a).await {
-                    Ok(f) => f.iter().find(|f| f.id == "all").map_or(0, |f| f.unread),
+                let n = match source.unread_counts(&a).await {
+                    Ok(c) => c.get("all").copied().unwrap_or(0),
                     Err(_) => 0,
                 };
                 Cmd::Unread(a.email, n)

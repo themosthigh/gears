@@ -147,10 +147,27 @@ impl Component for Sidebar {
         match cmd {
             // A late answer for a previously active account is ignored.
             Cmd::Folders(email, res) if self.active.as_ref().is_some_and(|a| a.email == email) => match res {
-                Ok(f) => self.folders = f,
+                Ok(f) => {
+                    self.folders = f;
+                    // The list shows first; the badges follow.
+                    if let Some(a) = self.active.clone() {
+                        let source = self.source.clone();
+                        sender.oneshot_command(async move { Cmd::Counts(a.email.clone(), source.unread_counts(&a).await) });
+                    }
+                }
                 Err(e) => self.error = Some(e.to_string()),
             },
             Cmd::Folders(..) => {}
+            Cmd::Counts(email, Ok(counts)) if self.active.as_ref().is_some_and(|a| a.email == email) => {
+                for f in &mut self.folders {
+                    if let Some(n) = counts.get(&f.id) {
+                        f.unread = *n;
+                    }
+                }
+                self.unread.insert(email, counts.get("all").copied().unwrap_or(0));
+            }
+            // Missing badges are not worth an error; the next load tries again.
+            Cmd::Counts(..) => {}
             Cmd::Unread(email, n) => {
                 self.unread.insert(email, n);
             }

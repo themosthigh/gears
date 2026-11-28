@@ -20,7 +20,7 @@ use relm4::prelude::*;
 use tokio_util::sync::CancellationToken;
 
 use crate::auth::{self, Account, AuthError};
-use crate::mail::{MailSource, SampleSource};
+use crate::mail::{ImapSource, MailSource, SampleSource};
 use pages::mailbox::{self, Mailbox};
 use pages::sign_in::{self, SignInPages};
 use phase::{Cmd, Msg, Phase};
@@ -60,8 +60,9 @@ impl Component for App {
     fn init(_: (), root: Self::Root, sender: ComponentSender<Self>) -> ComponentParts<Self> {
         components::style::install();
 
-        // TODO: swap for an IMAP-backed source; nothing else needs to change.
-        let source: Arc<dyn MailSource> = Arc::new(SampleSource);
+        // Real Gmail (read-only) by default; generated mail for development.
+        let sample = std::env::var("GEARS_SAMPLE_DATA").is_ok_and(|v| v == "1");
+        let source: Arc<dyn MailSource> = if sample { Arc::new(SampleSource) } else { Arc::new(ImapSource::new()) };
 
         let signin = SignInPages::builder().launch(()).forward(sender.input_sender(), |o| match o {
             sign_in::Out::SignIn => Msg::SignIn,
