@@ -27,6 +27,8 @@ pub struct Sidebar {
     pub(super) selected: String,
     pub(super) error: Option<String>,
     pub(super) folders_section: Section,
+    /// Opens the new-message window; off while no account is open.
+    pub(super) compose: gtk::Button,
     pub(super) switcher: AccountSwitcher,
     /// A list reload is in flight; the list owns the truth and reports every change.
     pub(super) spin: super::refresh::Spin,
@@ -61,6 +63,8 @@ pub enum Out {
     AddAccount,
     RemoveAccount(Account),
     Refresh,
+    /// The Compose button.
+    Compose,
 }
 
 #[derive(Debug)]
@@ -123,6 +127,7 @@ impl Sidebar {
     /// Repopulates the lists and the account switcher and restores the selection.
     // NOTE: cheap (tens of rows), so rebuilding beats diffing.
     pub(super) fn rebuild(&self, w: &SidebarWidgets) {
+        self.compose.set_sensitive(self.active.is_some());
         let (smart, rest) = self.folders.split_at(SMART_COUNT.min(self.folders.len()));
         let smart_list = &w.smart_list;
         let folder_list = &self.folders_section.list;

@@ -97,9 +97,9 @@ impl Component for App {
         };
         let widgets = view_output!();
 
-        let mb = model.mailbox.sender().clone();
+        let (mb, mb_compose) = (model.mailbox.sender().clone(), model.mailbox.sender().clone());
         let input = sender.input_sender().clone();
-        header::install(&root, move || mb.emit(mailbox::Msg::FocusSearch), move || input.emit(Msg::OpenSettings));
+        header::install(&root, move || mb.emit(mailbox::Msg::FocusSearch), move || input.emit(Msg::OpenSettings), move || mb_compose.emit(mailbox::Msg::Compose));
 
         // Silent attempt; never opens a browser.
         sender.oneshot_command(async move {

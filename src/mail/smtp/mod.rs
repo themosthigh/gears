@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use secrecy::SecretString;
 
+use super::attach;
 use super::compose_build::build;
 use super::{MailError, Outgoing, Sent};
 use crate::auth::Account;
@@ -41,6 +42,16 @@ impl Mailer {
     // NOTE: the retry reuses the same bytes, so the Message-ID is the same
     // and a delivery that half-worked cannot become two different messages.
     pub async fn send(&self, acct: &Account, out: &Outgoing) -> Result<Sent, MailError> {
+        // Attachments are read here, on a blocking thread, so the file that is
+        // sent is the one on disk now. A file read once is not read again on the retry.
+        let loaded;
+        let out = if out.attachments.iter().any(|f| f.bytes.is_empty()) {
+            loaded = attach::load(out).await?;
+            &loaded
+        } else {
+            out
+        };
+
         let built = build(out)?;
         let token: SecretString = self.tokens.token(acct).await?;
 

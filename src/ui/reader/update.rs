@@ -52,7 +52,7 @@ impl MessageView {
                     self.pending_focus = self.current.is_some();
                 }
             }
-            Msg::Send(html, kind, line) => self.send(html, kind, line, sender),
+            Msg::Send(html, kind, line, files) => self.send(html, kind, line, files, sender),
             Msg::ToggleStar => {
                 if let Some(c) = self.current.as_mut() {
                     c.starred = !c.starred;

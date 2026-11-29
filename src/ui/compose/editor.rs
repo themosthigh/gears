@@ -28,10 +28,7 @@ pub struct Init {
 #[derive(Debug)]
 pub enum In {
     Exec(Command),
-    // NOTE: the two below are for the window's later milestones (reply prefill, focus on open).
-    #[allow(dead_code)]
     SetHtml(String),
-    #[allow(dead_code)]
     Focus,
     SetDark(bool),
     /// Shows or hides the trailing quoted original inside the page.

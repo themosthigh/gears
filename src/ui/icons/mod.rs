@@ -72,6 +72,8 @@ pub mod compose {
     pub const COLOUR: &str = "color-select-symbolic";
     pub const ATTACH: &str = "mail-attachment-symbolic";
     pub const DISCARD: &str = super::folder::TRASH;
+    /// The sidebar's Compose button; the pencil of the Drafts folder.
+    pub const COMPOSE: &str = super::folder::DRAFTS;
 }
 
 /// Window chrome, headers and generic controls.

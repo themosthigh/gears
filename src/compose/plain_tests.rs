@@ -37,3 +37,11 @@ fn empty_input_is_empty() {
 fn fallback_strips_tags() {
     assert_eq!(strip_fallback("a<b>c</b>d"), "acd");
 }
+
+#[test]
+fn outgoing_parts_are_sanitized_and_have_a_text_twin() {
+    let (html, plain) = outgoing_parts("<p>Hi <b>you</b></p><script>alert(1)</script><img src=\"http://x.test/p.png\">");
+    assert!(!html.contains("script") && !html.contains("<img"), "{html}");
+    // NOTE: html2text marks bold with asterisks.
+    assert_eq!(plain, "Hi **you**");
+}

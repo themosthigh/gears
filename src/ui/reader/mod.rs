@@ -147,7 +147,7 @@ impl Component for MessageView {
     fn init(source: Self::Init, root: Self::Root, sender: ComponentSender<Self>) -> ComponentParts<Self> {
         style::install(&root);
         let s = sender.clone();
-        let reply = composer::ReplyBox::new(move |text, mode, line| s.input(Msg::Send(text, mode.kind(), line)));
+        let reply = composer::ReplyBox::new(move |text, mode, line, files| s.input(Msg::Send(text, mode.kind(), line, files)));
         let read_only = !source.capabilities().send;
         let flags = source.capabilities().flags;
         reply.set_read_only(read_only);

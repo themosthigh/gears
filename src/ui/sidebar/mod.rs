@@ -1,6 +1,7 @@
 // DUMMY
 //! Sidebar: smart views, collapsible Folders, bottom account switcher.
 
+mod compose_button;
 mod counts;
 mod refresh;
 mod row;
@@ -106,11 +107,13 @@ impl Component for Sidebar {
             selected: "inbox".into(),
             error: None,
             folders_section: Section::new("Folders", true),
+            compose: compose_button::build(&sender),
             switcher: AccountSwitcher::new(),
             spin: Default::default(),
         };
         let widgets = view_output!();
 
+        widgets.content.prepend(&model.compose);
         widgets.content.append(&model.folders_section.root);
 
         // Both navigation lists report the clicked view id.
@@ -118,11 +121,7 @@ impl Component for Sidebar {
             let s = sender.clone();
             list.connect_row_activated(move |_, r| s.input(Msg::ViewActivated(r.widget_name().into())));
         }
-        // The switcher closes its own popover before reporting.
-        let s = sender.clone();
-        model.switcher.connect_add(move || s.input(Msg::AddAccount));
-        let s = sender.clone();
-        model.switcher.connect_manage(move || s.input(Msg::ManageAccounts));
+        switch::wire_switcher(&model.switcher, &sender);
 
         ComponentParts { model, widgets }
     }

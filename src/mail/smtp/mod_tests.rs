@@ -64,3 +64,33 @@ async fn nothing_goes_out_for_a_bad_message_or_a_missing_token() {
     assert_eq!(mailer.send(&acct(&out), &out).await.unwrap_err(), MailError::AuthExpired);
     assert!(wire.seen.lock().unwrap().is_empty() && wire2.seen.lock().unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn attachments_are_read_at_send_time_and_delivered_once_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("note.txt");
+    std::fs::write(&path, b"attached words").unwrap();
+    let mut out = generate_sample_outgoing(&mut generate_sample_rng(15));
+    out.attachments = vec![crate::mail::OutFile { path: path.clone(), name: "note.txt".into(), mime: "text/plain".into(), bytes: vec![] }];
+    let (mailer, wire, _) = rig(vec![Err(MailError::AuthExpired), Ok(())], false);
+
+    mailer.send(&acct(&out), &out).await.unwrap();
+
+    let seen = wire.seen.lock().unwrap();
+    let raw = String::from_utf8(seen[0].1.clone()).unwrap();
+    assert!(raw.contains("multipart/mixed") && raw.contains("filename=\"note.txt\""));
+    assert_eq!(seen[0].1, seen[1].1, "the retry resends the bytes read the first time");
+    assert!(out.attachments[0].bytes.is_empty(), "the caller's message stays as it was");
+}
+
+#[tokio::test]
+async fn a_vanished_attachment_stops_the_send_before_any_token_or_delivery() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut out = generate_sample_outgoing(&mut generate_sample_rng(16));
+    out.attachments = vec![crate::mail::OutFile { path: dir.path().join("gone"), name: "gone".into(), mime: "text/plain".into(), bytes: vec![] }];
+    let (mailer, wire, tokens) = rig(vec![Ok(())], false);
+
+    assert!(matches!(mailer.send(&acct(&out), &out).await, Err(MailError::Invalid(_))));
+    assert_eq!(*tokens.issued.lock().unwrap(), 0);
+    assert!(wire.seen.lock().unwrap().is_empty());
+}

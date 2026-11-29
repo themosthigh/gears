@@ -3,6 +3,15 @@
 /// Wrap column for the plain-text part.
 pub const WIDTH: usize = 78;
 
+/// The two parts of a message as they leave: the editor's HTML sanitized
+/// (the only way editor markup reaches the mail layer) and its text twin.
+// WARN: the editor's HTML is never trusted, whoever reports it.
+pub fn outgoing_parts(editor_html: &str) -> (String, String) {
+    let html = super::html_out::sanitize_outgoing(editor_html);
+    let plain = to_plain(&html);
+    (html, plain)
+}
+
 /// Renders sanitized outgoing HTML as readable text wrapped at [`WIDTH`].
 // NOTE: links become numbered footnotes, so the URL is not lost in text.
 pub fn to_plain(html: &str) -> String {

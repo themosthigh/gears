@@ -3,6 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
+use super::mime::{clean_filename, guess_mime};
+
 /// Gmail's cap on a whole message.
 pub const LIMIT_BYTES: u64 = 25 * 1024 * 1024;
 
@@ -79,43 +81,38 @@ impl AttachmentSet {
         Ok(Added { index: self.items.len() - 1, flag: duplicate.then_some(Reason::Duplicate) })
     }
 
+    /// Adds every path it can; returns one sentence per file that was refused
+    /// or only added with a warning (a duplicate), ready to show.
+    pub fn add_paths(&mut self, paths: &[PathBuf]) -> Vec<String> {
+        let mut problems = Vec::new();
+        for p in paths {
+            let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            match self.try_add(p) {
+                Ok(added) => problems.extend(added.flag.map(|r| explain(&name, r))),
+                Err(why) => problems.push(explain(&name, why)),
+            }
+        }
+        problems
+    }
+
     pub fn remove(&mut self, index: usize) -> Option<Attached> {
         (index < self.items.len()).then(|| self.items.remove(index))
     }
 }
 
-/// File name safe to put in a `filename=` parameter: no separators, quotes
-/// or control characters.
-// WARN: the raw name comes from the file system and may hold CR/LF or quotes.
-fn safe_name(path: &Path) -> String {
-    let raw = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let name: String = raw.chars().filter(|c| !c.is_control() && !matches!(c, '"' | '/' | '\\')).collect();
-    let name = name.trim().to_string();
-    if name.is_empty() { "attachment".into() } else { name }
+/// What to tell the person about a file that was not added.
+pub fn explain(name: &str, why: Reason) -> String {
+    match why {
+        Reason::TooLarge => format!("{name} is too large: a message holds {} MB at most", LIMIT_BYTES / (1024 * 1024)),
+        Reason::Empty => format!("{name} is empty"),
+        Reason::NotAFile => format!("{name} is not a file"),
+        Reason::Duplicate => format!("{name} is already attached"),
+    }
 }
 
-fn guess_mime(name: &str) -> &'static str {
-    let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
-    match ext.as_str() {
-        "txt" | "log" => "text/plain",
-        "html" | "htm" => "text/html",
-        "csv" => "text/csv",
-        "pdf" => "application/pdf",
-        "zip" => "application/zip",
-        "json" => "application/json",
-        "png" => "image/png",
-        "jpg" | "jpeg" => "image/jpeg",
-        "gif" => "image/gif",
-        "webp" => "image/webp",
-        "svg" => "image/svg+xml",
-        "mp3" => "audio/mpeg",
-        "mp4" => "video/mp4",
-        "doc" => "application/msword",
-        "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "odt" => "application/vnd.oasis.opendocument.text",
-        _ => "application/octet-stream",
-    }
+/// File name of `path` as it will appear on the message.
+fn safe_name(path: &Path) -> String {
+    clean_filename(&path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default())
 }
 
 #[cfg(test)]

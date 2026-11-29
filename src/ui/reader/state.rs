@@ -71,7 +71,7 @@ pub enum Msg {
     FocusComposer,
     /// The draft's sanitized HTML and who it answers.
     /// Also the recipient line as typed; it is validated again on send.
-    Send(String, ReplyKind, String),
+    Send(String, ReplyKind, String, Vec<crate::mail::OutFile>),
 }
 
 #[derive(Debug)]

@@ -92,18 +92,15 @@ pub enum SendState {
     Busy,
     NoText,
     BadRecipients,
-    Attachments,
 }
 
 impl SendState {
     /// First reason that applies, most fundamental first.
-    pub fn of(read_only: bool, busy: bool, has_text: bool, line_ok: bool, attachments: usize) -> Self {
+    pub fn of(read_only: bool, busy: bool, has_text: bool, line_ok: bool) -> Self {
         match () {
             _ if read_only => Self::ReadOnly,
             _ if busy => Self::Busy,
             _ if !line_ok => Self::BadRecipients,
-            // NOTE: attachments are listed and kept, but the message path does not carry them yet (M4.5).
-            _ if attachments > 0 => Self::Attachments,
             _ if !has_text => Self::NoText,
             _ => Self::Ready,
         }
@@ -120,7 +117,6 @@ impl SendState {
             Self::Busy => "Sending\u{2026}",
             Self::NoText => "Write something to send",
             Self::BadRecipients => "Fix the recipient addresses first",
-            Self::Attachments => "Sending attachments is not available yet; remove them to send",
         }
     }
 }

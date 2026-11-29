@@ -15,6 +15,7 @@ use super::composer_parts::{self as parts, Parts};
 use crate::compose::attachments::AttachmentSet;
 use crate::compose::line::{self, LineError};
 use crate::ui::compose::editor::Editor;
+use crate::mail::OutFile;
 use crate::ui::compose::format_bar::FormatBar;
 
 
@@ -24,8 +25,8 @@ pub(super) enum Then {
     Send,
 }
 
-/// Draft, mode and the recipient line as typed.
-pub type Handoff = Box<dyn Fn(String, Mode, String)>;
+/// Draft, mode, the recipient line as typed and the files to attach (unread).
+pub type Handoff = Box<dyn Fn(String, Mode, String, Vec<OutFile>)>;
 
 pub(super) struct Inner {
     pub(super) w: Parts,
@@ -61,7 +62,7 @@ impl Inner {
 
     pub(super) fn state(&self) -> SendState {
         let ok = self.recipients().is_ok();
-        SendState::of(self.read_only.get(), self.busy.get(), self.has_text.get(), ok, self.attached.borrow().items.len())
+        SendState::of(self.read_only.get(), self.busy.get(), self.has_text.get(), ok)
     }
 
     /// Send button, recipient line and placeholder follow the draft.
@@ -80,8 +81,8 @@ impl Inner {
 
 impl ReplyBox {
     /// `on_send` gets the sanitized HTML of the draft, the Reply / Reply all
-    /// choice and the recipient line when Send or Ctrl+Enter is used.
-    pub fn new(on_send: impl Fn(String, Mode, String) + 'static) -> Self {
+    /// choice, the recipient line and the attachments when Send or Ctrl+Enter is used.
+    pub fn new(on_send: impl Fn(String, Mode, String, Vec<OutFile>) + 'static) -> Self {
         crate::ui::compose::format_style::install();
         let w = parts::build();
         let (menu, pop) = (w.menu.clone(), w.pop.clone());

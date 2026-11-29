@@ -178,7 +178,7 @@ fn gui_probe_editor_behaviour() {
     assert_eq!(ran.get(), 1, "a click did not run its command");
 
     // The real window builds and shows without complaint.
-    super::window::open(&win);
+    super::window::open_with(&win, super::gui_probe_dialog_helpers::probe_ctx(), Default::default());
     pump(Duration::from_secs(2));
     let shown = gtk::Window::list_toplevels().iter().filter(|w| w.is_visible()).count();
     assert!(shown >= 2);

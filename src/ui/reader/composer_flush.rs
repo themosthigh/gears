@@ -42,7 +42,7 @@ impl Inner {
         let Some(then) = self.flushing.take() else { return };
         let (html, line) = (self.html.borrow().clone(), self.w.addr.text().to_string());
         match then {
-            Then::Send if self.state().can_send() => (self.on_send)(html, self.mode.get(), line),
+            Then::Send if self.state().can_send() => (self.on_send)(html, self.mode.get(), line, crate::mail::out_files(&self.attached.borrow().items)),
             Then::Send => {}
         }
     }

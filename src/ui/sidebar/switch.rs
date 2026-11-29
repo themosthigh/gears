@@ -4,9 +4,10 @@ use relm4::gtk::gdk;
 use relm4::gtk::glib;
 use relm4::prelude::*;
 
-use super::state::{Cmd, Out, Sidebar};
+use super::state::{Cmd, Msg, Out, Sidebar};
 use crate::auth::{self, Account};
 use crate::mail::Folder;
+use crate::ui::components::account_switcher::AccountSwitcher;
 use crate::ui::components::avatar;
 
 /// Drops everything that belonged to the previous account's navigation: the
@@ -16,6 +17,14 @@ pub(super) fn reset_nav(folders: &mut Vec<Folder>, selected: &mut String, error:
     folders.clear();
     *selected = "inbox".into();
     *error = None;
+}
+
+/// The switcher closes its own popover before reporting.
+pub(super) fn wire_switcher(switcher: &AccountSwitcher, sender: &ComponentSender<Sidebar>) {
+    let s = sender.clone();
+    switcher.connect_add(move || s.input(Msg::AddAccount));
+    let s = sender.clone();
+    switcher.connect_manage(move || s.input(Msg::ManageAccounts));
 }
 
 impl Sidebar {
