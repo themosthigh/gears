@@ -101,6 +101,7 @@ impl Inner {
         }
         self.w.rest.set_visible(false);
         self.w.open.set_visible(true);
+        self.w.set_resting(false);
 
         if let Some(ed) = self.editor.borrow().as_ref() {
             ed.emit(editor::In::Focus);
@@ -122,5 +123,6 @@ impl Inner {
         self.w.chip.set_visible(false);
         self.w.open.set_visible(false);
         self.w.rest.set_visible(true);
+        self.w.set_resting(true);
     }
 }

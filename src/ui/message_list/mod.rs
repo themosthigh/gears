@@ -50,6 +50,8 @@ impl Component for MessageList {
 
     view! {
         adw::ToolbarView {
+            add_css_class: crate::ui::reader::palette::side::LIST_CLASS,
+
             // The header's whole content changes while rows are selected.
             add_top_bar = &gtk::Stack {
                 set_transition_type: gtk::StackTransitionType::Crossfade,
@@ -58,6 +60,7 @@ impl Component for MessageList {
 
                 add_named[Some("normal")] = &adw::HeaderBar {
                     pack_start = &gtk::Button {
+                        add_css_class: "flat",
                         set_icon_name: icons::chrome::SIDEBAR,
                         set_tooltip_text: Some("Toggle sidebar"),
                         connect_clicked => Msg::ToggleSidebar,
@@ -71,12 +74,12 @@ impl Component for MessageList {
                         set_label: &model.view_name,
                     },
 
-                    pack_end = &gtk::ToggleButton {
+                    // NOTE: a plain button; the open search bar is the state, so no checked background.
+                    pack_end = &gtk::Button {
+                        add_css_class: "flat",
                         set_icon_name: icons::chrome::SEARCH,
                         set_tooltip_text: Some("Search (Ctrl+F)"),
-                        #[watch]
-                        set_active: model.search_open,
-                        connect_toggled[sender] => move |b| sender.input(Msg::SearchToggled(b.is_active())),
+                        connect_clicked => Msg::ToggleSearch,
                     },
                 },
                 add_named[Some("select")] = model.toolbar.widget(),
@@ -166,6 +169,7 @@ impl Component for MessageList {
         root: &Self::Root,
     ) {
         self.handle(widgets, msg, &sender, root);
+        self.report_busy(&sender);
         self.update_view(widgets, sender.clone());
         self.sync_rows(widgets, &sender);
     }
@@ -178,6 +182,7 @@ impl Component for MessageList {
         _root: &Self::Root,
     ) {
         self.handle_cmd(cmd, &sender);
+        self.report_busy(&sender);
         self.update_view(widgets, sender.clone());
         self.sync_rows(widgets, &sender);
     }

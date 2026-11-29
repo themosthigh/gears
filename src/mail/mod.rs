@@ -26,7 +26,7 @@ pub(crate) mod compose_samples_tests;
 #[cfg(test)]
 mod write_isolation_tests;
 
-pub use compose::{Outgoing, Sent, new_message_id, reply_subject, sent_message};
+pub use compose::{Outgoing, Sent, new_message_id, sent_message};
 pub use compose_reply::{ReplyKind, recipients, reply};
 pub use error::MailError;
 pub use imap::ImapSource;

@@ -52,6 +52,7 @@ impl MessageList {
             toolbar: SelectionToolbar::new(sender),
             footer: Footer::new(sender),
             live: None,
+            reported_busy: false,
         }
     }
 

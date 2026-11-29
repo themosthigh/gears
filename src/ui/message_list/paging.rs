@@ -84,6 +84,12 @@ impl Pager {
         epoch == self.epoch && !self.loading && !self.provisional
     }
 
+    /// The first page (a reload or refresh, not scrolling) is in flight. Every
+    /// answer, failures included, and every reset clears it.
+    pub fn reloading(&self) -> bool {
+        self.loading && self.next.is_none()
+    }
+
     pub fn done(&self) -> bool {
         self.done
     }
@@ -170,3 +176,7 @@ pub fn near_bottom(value: f64, page: f64, upper: f64) -> bool {
 #[cfg(test)]
 #[path = "paging_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "paging_reload_tests.rs"]
+mod reload_tests;

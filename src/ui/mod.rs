@@ -99,8 +99,7 @@ impl Component for App {
 
         let mb = model.mailbox.sender().clone();
         let input = sender.input_sender().clone();
-        let main = root.clone();
-        header::install(&root, move || mb.emit(mailbox::Msg::FocusSearch), move || input.emit(Msg::OpenSettings), move || compose::open(&main));
+        header::install(&root, move || mb.emit(mailbox::Msg::FocusSearch), move || input.emit(Msg::OpenSettings));
 
         // Silent attempt; never opens a browser.
         sender.oneshot_command(async move {

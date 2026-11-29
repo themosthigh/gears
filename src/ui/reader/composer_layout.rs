@@ -27,6 +27,14 @@ impl Mode {
         }
     }
 
+    /// Icon of the mode control; follows the choice.
+    pub fn icon(self) -> &'static str {
+        match self {
+            Mode::Reply => crate::ui::icons::message::REPLY,
+            Mode::ReplyAll => crate::ui::icons::message::REPLY_ALL,
+        }
+    }
+
     /// Who the answer goes to, as the pure recipient rules know it.
     pub fn kind(self) -> crate::mail::ReplyKind {
         match self {
@@ -48,7 +56,7 @@ pub fn placeholder(mode: Mode, recipient: &str) -> String {
 /// `send::reply_ctx`; the box never reads the thread itself.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ReplyCtx {
-    /// The account's address; its avatar sits beside the card.
+    /// The account's address.
     pub me: String,
     /// Editor starting content: a line to type in, then the quoted original.
     pub draft: String,

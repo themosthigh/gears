@@ -14,7 +14,6 @@ use super::composer_layout::{Mode, ReplyCtx, SendState, placeholder};
 use super::composer_parts::{self as parts, Parts};
 use crate::compose::attachments::AttachmentSet;
 use crate::compose::line::{self, LineError};
-use crate::ui::components::avatar;
 use crate::ui::compose::editor::Editor;
 use crate::ui::compose::format_bar::FormatBar;
 
@@ -23,7 +22,6 @@ use crate::ui::compose::format_bar::FormatBar;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Then {
     Send,
-    PopOut,
 }
 
 /// Draft, mode and the recipient line as typed.
@@ -52,7 +50,6 @@ pub(super) struct Inner {
     /// Silences "expand on focus" while the box itself moves focus.
     pub(super) quiet: Cell<bool>,
     pub(super) on_send: Handoff,
-    pub(super) on_popout: RefCell<Option<Handoff>>,
 }
 pub struct ReplyBox(pub(super) Rc<Inner>);
 
@@ -77,6 +74,7 @@ impl Inner {
         let bad = matches!(self.recipients(), Err(LineError::Invalid(_)));
         if bad { self.w.addr.add_css_class("error") } else { self.w.addr.remove_css_class("error") }
         self.w.mode_btn.set_tooltip_text(Some(self.mode.get().label()));
+        self.w.mode_btn.set_icon_name(self.mode.get().icon());
     }
 }
 
@@ -105,16 +103,10 @@ impl ReplyBox {
             flush_id: Cell::default(),
             quiet: Cell::default(),
             on_send: Box::new(on_send),
-            on_popout: RefCell::default(),
         });
         super::composer_wire::wire(&inner, &menu, &pop);
         inner.refresh();
         ReplyBox(inner)
-    }
-
-    /// `f` gets the draft's HTML, mode and recipient line when "open in a window" is used.
-    pub fn set_popout(&self, f: impl Fn(String, Mode, String) + 'static) {
-        *self.0.on_popout.borrow_mut() = Some(Box::new(f));
     }
 
     pub fn widget(&self) -> &gtk::Box {
@@ -124,7 +116,6 @@ impl ReplyBox {
     /// Facts about the open message: who it goes to and what it quotes.
     pub fn set_context(&self, ctx: ReplyCtx) {
         let i = &self.0;
-        avatar::retarget(&i.w.avatar, &ctx.me);
         *i.ctx.borrow_mut() = ctx;
         if !i.expanded.get() {
             i.w.addr.set_text(&i.ctx.borrow().line(i.mode.get()));

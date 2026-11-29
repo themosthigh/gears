@@ -28,6 +28,8 @@ pub struct Sidebar {
     pub(super) error: Option<String>,
     pub(super) folders_section: Section,
     pub(super) switcher: AccountSwitcher,
+    /// A list reload is in flight; the list owns the truth and reports every change.
+    pub(super) spin: super::refresh::Spin,
 }
 
 #[derive(Debug)]
@@ -40,6 +42,11 @@ pub enum Msg {
     ManageAccounts,
     /// The refresh button: forwarded to the mailbox, which owns the list.
     Refresh,
+    /// The list started or finished a reload: the refresh button spins meanwhile.
+    SetRefreshing(bool),
+    /// Timers of the refresh spinner (carry its epoch).
+    SpinMin(u64),
+    SpinGiveUp(u64),
     /// A bulk action or the reader changed the unread count of `view`.
     AdjustUnread { view: String, delta: i32 },
     /// Live mail arrived: read the unread counts again (authoritative, so the

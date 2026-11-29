@@ -25,8 +25,17 @@ pub fn css() -> String {
     border-radius: 14px;
     padding: 8px 12px 10px 12px;
 }}
+/* NOTE: resting, the card is just the click target: no border, no padding,
+   square corners, the flat button's own subtle hover. */
+.reply-card.resting {{
+    border: none;
+    border-radius: 0;
+    padding: 0;
+}}
 .reply-rest {{
-    border-radius: 999px;
+    border-radius: 0;
+    min-height: 0;
+    padding: 0 20px;
 }}
 .reply-addr, .reply-addr:focus {{
     background: none;

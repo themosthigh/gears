@@ -40,3 +40,10 @@ fn the_context_gives_each_mode_its_line_and_cc() {
     assert_eq!(ctx.line(Mode::ReplyAll), "a@x.io, b@x.io, c@x.io");
     assert_eq!(ctx.cc(Mode::ReplyAll), ["c@x.io".to_string()]);
 }
+
+#[test]
+fn the_mode_icon_follows_the_choice() {
+    assert_eq!(Mode::Reply.icon(), crate::ui::icons::message::REPLY);
+    assert_eq!(Mode::ReplyAll.icon(), crate::ui::icons::message::REPLY_ALL);
+    assert_ne!(Mode::Reply.icon(), Mode::ReplyAll.icon());
+}

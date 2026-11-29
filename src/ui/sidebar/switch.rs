@@ -19,6 +19,19 @@ pub(super) fn reset_nav(folders: &mut Vec<Folder>, selected: &mut String, error:
 }
 
 impl Sidebar {
+    /// Timers of spin `epoch`: its minimum time and the give-up fallback.
+    ///
+    /// NOTE: on the GTK main loop, not the tokio workers: a worker blocked by a
+    /// slow load must not be able to delay when the spinner may go away.
+    pub(super) fn spin_timers(&self, epoch: u64, sender: &ComponentSender<Self>) {
+        use super::refresh::{GIVE_UP, MIN_SHOWN};
+        use super::state::Msg;
+
+        let (min, give_up) = (sender.input_sender().clone(), sender.input_sender().clone());
+        glib::timeout_add_local_once(MIN_SHOWN, move || min.emit(Msg::SpinMin(epoch)));
+        glib::timeout_add_local_once(GIVE_UP, move || give_up.emit(Msg::SpinGiveUp(epoch)));
+    }
+
     /// The user picked another account: show it at once, load its folders and
     /// photo, and tell the mailbox so the list and reader follow.
     pub(super) fn switch_to(&mut self, account: Account, sender: &ComponentSender<Self>) {

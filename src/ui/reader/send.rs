@@ -3,7 +3,6 @@
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use relm4::gtk::prelude::*;
 use relm4::prelude::*;
 
 use super::state::{Cmd, MessageView, Out};
@@ -13,7 +12,6 @@ use crate::compose::quote::{self, Quoted};
 use super::composer_layout::ReplyCtx;
 use crate::compose::line;
 use crate::mail::{self, ReplyKind, ThreadMessage, new_message_id};
-use crate::ui::compose::{self, Prefill};
 
 /// Most of the original that is quoted back; a long thread stays readable.
 const QUOTE_LIMIT: usize = 20_000;
@@ -108,19 +106,6 @@ impl MessageView {
 
         let source = self.source.clone();
         sender.oneshot_command(async move { Cmd::Sent(cur.id.clone(), source.send_message(&acct, out).await) });
-    }
-
-    /// Opens the draft in a composer window with the same recipients. The
-    /// draft stays in the reply box too, since that window cannot send yet.
-    // TODO(M4.6): move the draft out of the reply box once the window sends.
-    pub(super) fn pop_out(&self, html: String, kind: ReplyKind, line: String) {
-        let (Some(acct), Some(cur), Some(target)) = (&self.account, &self.current, self.thread.last()) else { return };
-        let Some(parent) = self.reply.widget().root().and_downcast::<relm4::gtk::Window>() else { return };
-
-        let (base_to, base_cc) = mail::recipients(kind, &acct.email, target);
-        let (to, cc) = line::parse(&line, &base_cc).unwrap_or((base_to, base_cc));
-        let (html, _) = final_body(&html);
-        compose::open_with(&parent, Prefill { html, to, cc, subject: mail::reply_subject(&cur.subject) });
     }
 }
 

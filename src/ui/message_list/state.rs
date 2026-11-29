@@ -85,6 +85,8 @@ pub struct MessageList {
     pub(super) footer: Footer,
     /// Stops the watcher of the open view (see `live.rs`).
     pub(super) live: Option<tokio_util::sync::CancellationToken>,
+    /// What the sidebar was last told about a reload in flight.
+    pub(super) reported_busy: bool,
 }
 
 #[derive(Debug)]
@@ -92,6 +94,8 @@ pub enum Msg {
     Show { account: Account, view: String, name: String },
     Refresh,
     SearchToggled(bool),
+    /// The header's search button: opens the bar, or closes it when open.
+    ToggleSearch,
     SearchChanged(String),
     FilterChanged(Filter),
     Activated(String),
@@ -138,6 +142,8 @@ pub enum Out {
     UnreadDelta { view: String, delta: i32 },
     /// Live mail was added to the list; the sidebar badges are out of date.
     NewMail,
+    /// The first page is (or stopped being) loaded; drives the refresh button.
+    Busy(bool),
 }
 
 #[derive(Debug)]

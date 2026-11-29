@@ -1,5 +1,5 @@
 // DUMMY
-//! Getting the editor's exact content out for Send and pop-out.
+//! Getting the editor's exact content out for Send.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -15,7 +15,7 @@ use crate::ui::compose::editor;
 const FLUSH_TIMEOUT: Duration = Duration::from_millis(1500);
 
 impl Inner {
-    /// Asks the editor for its exact current content, then sends or pops out.
+    /// Asks the editor for its exact current content, then sends.
     // NOTE: reports are debounced, so the last keystrokes may not have arrived
     // yet; if the page never answers, the last report is used after a timeout.
     pub(super) fn request(self: &Rc<Self>, then: Then) {
@@ -44,11 +44,6 @@ impl Inner {
         match then {
             Then::Send if self.state().can_send() => (self.on_send)(html, self.mode.get(), line),
             Then::Send => {}
-            Then::PopOut => {
-                if let Some(f) = self.on_popout.borrow().as_ref() {
-                    f(html, self.mode.get(), line);
-                }
-            }
         }
     }
 }
