@@ -89,10 +89,12 @@ impl MessageView {
                         // A saved copy is on screen: keep the reading position through the redraw.
                         let kept = self.shown.is_some().then(|| widgets.scroller.vadjustment().value());
                         if let Some(ctx) = self.ctx() {
-                            thread::render(&widgets.subject, &widgets.thread_box, &m, &ctx);
+                            thread::render(&widgets.subject, &widgets.thread_box, &m, &ctx, &self.pins, kept.is_some());
                         }
-                        if let Some(at) = kept {
-                            restore_scroll(&widgets.scroller, at);
+                        match kept {
+                            Some(at) => restore_scroll(&widgets.scroller, at),
+                            // A thread just opened: show its latest message.
+                            None => self.pins.reveal_latest(),
                         }
                         self.thread = m.thread.clone();
                         self.refresh_reply_context();
@@ -126,12 +128,12 @@ impl MessageView {
                         self.draft = None;
                         if thread::append(&mut self.thread, m.clone()) {
                             if let Some(ctx) = self.ctx() {
-                                thread::append_card(&widgets.thread_box, &m, &ctx);
+                                thread::append_card(&widgets.thread_box, &m, &ctx, &self.pins);
                             }
                         }
                         self.reply.reset();
                         self.refresh_reply_context();
-                        scroll_to_end(&widgets.scroller);
+                        self.pins.reveal_latest();
                         let _ = sender.output(Out::Toast("Message sent".into()));
                     }
                     // The draft stays so nothing typed is lost.
@@ -151,12 +153,4 @@ impl MessageView {
 fn restore_scroll(scroller: &gtk::ScrolledWindow, at: f64) {
     let adj = scroller.vadjustment();
     gtk::glib::idle_add_local_once(move || adj.set_value(at));
-}
-
-/// Brings the newest card into view once layout has made room for it.
-fn scroll_to_end(scroller: &gtk::ScrolledWindow) {
-    let adj = scroller.vadjustment();
-    gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(60), move || {
-        adj.set_value(adj.upper() - adj.page_size());
-    });
 }

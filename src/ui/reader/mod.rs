@@ -35,17 +35,14 @@ mod web_setup;
 
 use crate::ui::icons;
 use std::sync::Arc;
-
-use relm4::adw;
-use relm4::gtk;
+use relm4::{adw, gtk};
 use relm4::adw::prelude::*;
 use relm4::prelude::*;
 
 use super::components::status;
 use crate::mail::MailSource;
 pub use state::{Cmd, MessageView, Msg, Out};
-use state::{star_icon, star_tip, unread_icon, unread_tip};
-use state::State;
+use state::{State, star_icon, star_tip, unread_icon, unread_tip};
 
 #[relm4::component(pub)]
 impl Component for MessageView {
@@ -107,38 +104,39 @@ impl Component for MessageView {
                         connect_clicked => Msg::Retry,
                     },
                 },
-                #[name = "scroller"]
-                add_named[Some("message")] = &gtk::ScrolledWindow {
-                    // NOTE: with Never, the child's minimum width is the scroller's;
-                    // nothing inside may ask for more than the pane (see body_view).
-                    set_hscrollbar_policy: gtk::PolicyType::Never,
-                    set_propagate_natural_width: false,
-                    // The page colour of a list view, so messages read on white
-                    // (dark in dark mode) like Gmail.
-                    add_css_class: "view",
-                    #[name = "content"]
+                #[name = "overlay"]
+                add_named[Some("message")] = &gtk::Overlay {
+                    #[name = "scroller"]
                     #[wrap(Some)]
-                    set_child = &gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_spacing: 8,
-                        set_margin_vertical: 12,
-                        set_margin_horizontal: 4,
-
-                        // The subject is shown once, above the cards.
-                        #[name = "subject"]
-                        gtk::Label {
-                            set_wrap: true,
-                            // WARN: without WordChar a long subject token sets the pane's minimum width.
-                            set_wrap_mode: gtk::pango::WrapMode::WordChar,
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_selectable: true,
-                            add_css_class: "thread-subject",
-                        },
-                        #[name = "thread_box"]
-                        gtk::Box {
+                    set_child = &gtk::ScrolledWindow {
+                        // NOTE: with Never the child's minimum width is the pane's (see body_view).
+                        set_hscrollbar_policy: gtk::PolicyType::Never,
+                        set_propagate_natural_width: false,
+                        // The page colour of a list view: messages read on white, like Gmail.
+                        add_css_class: "view",
+                        #[name = "content"]
+                        #[wrap(Some)]
+                        set_child = &gtk::Box {
                             set_orientation: gtk::Orientation::Vertical,
-                            set_spacing: 0,
+                            set_spacing: 8,
+                            set_margin_vertical: 12,
+                            set_margin_horizontal: 4,
+                            // The subject is shown once, above the cards.
+                            #[name = "subject"]
+                            gtk::Label {
+                                set_wrap: true,
+                                // WARN: without WordChar a long subject token sets the pane's minimum width.
+                                set_wrap_mode: gtk::pango::WrapMode::WordChar,
+                                set_hexpand: true,
+                                set_xalign: 0.0,
+                                set_selectable: true,
+                                add_css_class: "thread-subject",
+                            },
+                            #[name = "thread_box"]
+                            gtk::Box {
+                                set_orientation: gtk::Orientation::Vertical,
+                                set_spacing: 0,
+                            },
                         },
                     },
                 },
@@ -164,8 +162,10 @@ impl Component for MessageView {
             flags,
             pending_focus: false,
             shown: None,
+            pins: Default::default(),
         };
         let widgets = view_output!();
+        model.pins.attach(&widgets.overlay, &widgets.scroller);
         model.reply.set_visible(false);
         ComponentParts { model, widgets }
     }

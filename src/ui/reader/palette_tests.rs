@@ -24,11 +24,12 @@ fn pairs(t: &Theme) -> Vec<(String, f64, f64)> {
     add("sender on card", t.fg, page, TEXT);
     add("sender on hover", t.fg, hover, TEXT);
     add("sender on pressed", t.fg, pressed, TEXT);
-    add("snippet/date/to-me on card", meta, page, TEXT);
-    add("snippet/date/to-me on hover", meta, hover, TEXT);
-    add("snippet/date/to-me on pressed", meta, pressed, TEXT);
+    add("email/date on card", meta, page, TEXT);
+    add("email/date on hover", meta, hover, TEXT);
+    add("email/date on pressed", meta, pressed, TEXT);
     add("chevron on card", meta, page, UI);
     add("chevron on pressed", meta, pressed, UI);
+    // The sticky copy of a header sits on the same surface (its layer is in `LAYERS`), so these pairs cover it.
     add("native chip text", t.fg, chip, TEXT);
     add("native chip text, hover/open", t.fg, chip_hover, TEXT);
     add("focus outline on card", t.accent, page, UI);
@@ -138,7 +139,7 @@ fn every_reader_layer_is_painted_with_the_shared_surface() {
         assert!(rule.contains(layer), "{layer} is not in the surface rule");
     }
     assert!(rule.contains(&format!("background-color: @{SURFACE_NAME}")));
-    for layer in [".reader-pane", ".reader-pane headerbar", ".reader-pane .bottom-bar", ".reader-pane .view", ".reader-pane .thread-message"] {
+    for layer in [".reader-pane", ".reader-pane headerbar", ".reader-pane .bottom-bar", ".reader-pane .view", ".reader-pane .thread-message", ".reader-pane .thread-pinned"] {
         assert!(LAYERS.contains(&layer), "{layer} must stay a layer");
     }
 
