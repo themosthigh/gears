@@ -19,14 +19,12 @@ fn the_editor_grows_from_one_row_to_a_cap() {
 #[test]
 fn send_state_names_the_first_reason() {
     use SendState::*;
-    assert_eq!(SendState::of(false, false, true, true, 0), Ready);
-    assert_eq!(SendState::of(true, true, true, true, 0), ReadOnly);
-    assert_eq!(SendState::of(false, true, true, true, 0), Busy);
-    assert_eq!(SendState::of(false, false, true, false, 0), BadRecipients);
-    assert_eq!(SendState::of(false, false, true, true, 2), Attachments);
-    assert_eq!(SendState::of(false, false, false, true, 0), NoText);
-    assert!(Ready.can_send() && ![Busy, NoText, Attachments, BadRecipients, ReadOnly].iter().any(|s| s.can_send()));
-    assert!(Attachments.tip().contains("attachments"));
+    assert_eq!(SendState::of(false, false, true, true), Ready);
+    assert_eq!(SendState::of(true, true, true, true), ReadOnly);
+    assert_eq!(SendState::of(false, true, true, true), Busy);
+    assert_eq!(SendState::of(false, false, true, false), BadRecipients);
+    assert_eq!(SendState::of(false, false, false, true), NoText);
+    assert!(Ready.can_send() && ![Busy, NoText, BadRecipients, ReadOnly].iter().any(|s| s.can_send()));
 }
 
 #[test]

@@ -1,8 +1,10 @@
 // DUMMY
 //! Mail access: the data model, the `MailSource` seam and its implementations.
 
+mod attach;
 mod calendar;
 mod compose;
+mod compose_new;
 pub(crate) mod compose_build;
 mod compose_reply;
 mod error;
@@ -26,7 +28,9 @@ pub(crate) mod compose_samples_tests;
 #[cfg(test)]
 mod write_isolation_tests;
 
+pub use attach::{OutFile, out_files};
 pub use compose::{Outgoing, Sent, new_message_id, sent_message};
+pub use compose_new::new_message;
 pub use compose_reply::{ReplyKind, recipients, reply};
 pub use error::MailError;
 pub use imap::ImapSource;

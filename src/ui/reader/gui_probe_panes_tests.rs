@@ -133,7 +133,7 @@ fn gui_probe_panes_keep_their_grey_at_any_width() {
     quiet("after the click");
 
     // The resting reply bar is as tall as the list's filter bar.
-    let reply = crate::ui::reader::composer::ReplyBox::new(|_, _, _| {});
+    let reply = crate::ui::reader::composer::ReplyBox::new(|_, _, _, _| {});
     reply.widget().set_valign(gtk::Align::Start);
     row.append(reply.widget());
     pump(Duration::from_secs(1));

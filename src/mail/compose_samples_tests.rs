@@ -6,7 +6,7 @@ use fake::faker::lorem::en::{Paragraph, Sentence};
 use fake::rand::SeedableRng;
 use fake::rand::rngs::StdRng;
 
-use super::{Outgoing, ThreadMessage};
+use super::{OutFile, Outgoing, ThreadMessage};
 
 pub fn generate_sample_rng(seed: u64) -> StdRng {
     StdRng::seed_from_u64(seed)
@@ -51,9 +51,20 @@ pub fn generate_sample_outgoing(rng: &mut StdRng) -> Outgoing {
         subject,
         body,
         html: None,
+        attachments: Vec::new(),
         in_reply_to: Some("parent-3@mail.test".into()),
         references: vec!["parent-1@mail.test".into(), "parent-3@mail.test".into()],
         message_id: "gears-1-2@mail.test".into(),
         thread_of: Some("INBOX#7".into()),
     }
+}
+
+/// A generated attachment: a word-like name with a known extension and some bytes.
+pub fn generate_sample_file(rng: &mut StdRng) -> OutFile {
+    let stem: String = fake::faker::lorem::en::Word().fake_with_rng(rng);
+    let ext = ["pdf", "txt", "png", "zip", "xyz"][(0..5usize).fake_with_rng::<usize, _>(rng)];
+    let len: usize = (50..400usize).fake_with_rng(rng);
+    let bytes = (0..len).map(|_| (0..=255u8).fake_with_rng::<u8, _>(rng)).collect();
+    let name = format!("{stem}.{ext}");
+    OutFile { path: name.clone().into(), mime: crate::compose::mime::guess_mime(&name).into(), name, bytes }
 }

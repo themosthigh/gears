@@ -22,6 +22,7 @@ use crate::ui::sidebar::{self, Sidebar};
 
 pub struct Mailbox {
     pub(super) active: Option<Account>,
+    pub(super) source: Arc<dyn MailSource>,
     pub(super) sidebar: Controller<Sidebar>,
     pub(super) list: Controller<MessageList>,
     pub(super) reader: Controller<MessageView>,
@@ -32,6 +33,7 @@ pub enum Msg {
     /// Entering the mailbox, or the account set changed.
     Open { accounts: Vec<Account>, active: Account },
     FocusSearch,
+    Compose,
     Sidebar(sidebar::Out),
     List(message_list::Out),
     Reader(reader::Out),
@@ -95,9 +97,9 @@ impl Component for Mailbox {
     fn init(source: Self::Init, root: Self::Root, sender: ComponentSender<Self>) -> ComponentParts<Self> {
         let sidebar = Sidebar::builder().launch(source.clone()).forward(sender.input_sender(), Msg::Sidebar);
         let list = MessageList::builder().launch(source.clone()).forward(sender.input_sender(), Msg::List);
-        let reader = MessageView::builder().launch(source).forward(sender.input_sender(), Msg::Reader);
+        let reader = MessageView::builder().launch(source.clone()).forward(sender.input_sender(), Msg::Reader);
 
-        let model = Mailbox { active: None, sidebar, list, reader };
+        let model = Mailbox { active: None, source, sidebar, list, reader };
         let widgets = view_output!();
 
         // Narrow windows: the sidebar becomes an overlay, then the list and
@@ -126,6 +128,7 @@ impl Component for Mailbox {
                 self.show_view("inbox", "Inbox");
             }
             Msg::FocusSearch => self.list.emit(message_list::Msg::OpenSearch),
+            Msg::Compose | Msg::Sidebar(sidebar::Out::Compose) => self.compose(root, &widgets.toasts),
             Msg::CacheCleared(ok) => cache_notice::show(&widgets.toasts, &self.list, ok),
 
             Msg::Sidebar(sidebar::Out::ViewSelected { id, name }) => {

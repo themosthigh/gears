@@ -111,3 +111,25 @@ fn unknown_extension_falls_back_to_octet_stream() {
     assert_eq!(guess_mime("noext"), "application/octet-stream");
     assert_eq!(guess_mime("a.PNG"), "image/png");
 }
+
+#[test]
+fn every_refusal_is_explained_with_the_file_name() {
+    for why in [Reason::TooLarge, Reason::Empty, Reason::NotAFile, Reason::Duplicate] {
+        assert!(explain("a.pdf", why).starts_with("a.pdf "), "{why:?}");
+    }
+    assert!(explain("a.pdf", Reason::TooLarge).contains("25 MB"));
+}
+
+#[test]
+fn add_paths_reports_each_refusal_and_keeps_the_rest() {
+    let dir = tempfile::tempdir().unwrap();
+    let (good, empty) = (dir.path().join("a.txt"), dir.path().join("b.txt"));
+    std::fs::write(&good, b"x").unwrap();
+    std::fs::write(&empty, b"").unwrap();
+    let mut set = AttachmentSet::default();
+
+    let problems = set.add_paths(&[good.clone(), empty, good, dir.path().join("none")]);
+
+    assert_eq!(set.items.len(), 2, "the duplicate is added with a warning");
+    assert_eq!(problems, ["b.txt is empty", "a.txt is already attached", "none is not a file"]);
+}

@@ -11,7 +11,7 @@ use crate::compose::plain::to_plain;
 use crate::compose::quote::{self, Quoted};
 use super::composer_layout::ReplyCtx;
 use crate::compose::line;
-use crate::mail::{self, ReplyKind, ThreadMessage, new_message_id};
+use crate::mail::{self, OutFile, ReplyKind, ThreadMessage, new_message_id};
 
 /// Most of the original that is quoted back; a long thread stays readable.
 const QUOTE_LIMIT: usize = 20_000;
@@ -83,7 +83,7 @@ impl MessageView {
 
     /// Answers the newest message of the open thread; the result arrives as
     /// `Cmd::Sent`. The box stays locked until then and keeps its text if it fails.
-    pub(super) fn send(&mut self, html: String, kind: ReplyKind, line: String, sender: &ComponentSender<Self>) {
+    pub(super) fn send(&mut self, html: String, kind: ReplyKind, line: String, files: Vec<OutFile>, sender: &ComponentSender<Self>) {
         let (Some(acct), Some(cur)) = (self.account.clone(), self.current.clone()) else { return };
         let Some(target) = self.thread.last().cloned() else {
             let _ = sender.output(Out::Toast("Wait for the message to finish loading".into()));
@@ -98,11 +98,13 @@ impl MessageView {
         };
         self.reply.set_busy(true);
 
-        let print = fingerprint(&acct.email, &target.id, kind, &format!("{line}\u{0}{html}"));
+        // NOTE: the files are part of what a retry must repeat to keep its Message-ID.
+        let paths: Vec<String> = files.iter().map(|f| f.path.to_string_lossy().into_owned()).collect();
+        let print = fingerprint(&acct.email, &target.id, kind, &format!("{line}\u{0}{html}\u{0}{}", paths.join("\u{0}")));
         let id = stable_id(&mut self.draft, print, || new_message_id(&acct.email));
         let (html, plain) = final_body(&html);
         let mut out = mail::reply(kind, &acct.email, &target, &cur.subject, &plain, id);
-        (out.to, out.cc, out.html) = (to, cc, Some(html));
+        (out.to, out.cc, out.html, out.attachments) = (to, cc, Some(html), files);
 
         let source = self.source.clone();
         sender.oneshot_command(async move { Cmd::Sent(cur.id.clone(), source.send_message(&acct, out).await) });

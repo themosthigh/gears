@@ -65,7 +65,7 @@ fn gui_probe_reply_box_wiring() {
 
     let sent = Rc::new(RefCell::new(Vec::<(String, Mode, String)>::new()));
     let s = sent.clone();
-    let reply = ReplyBox::new(move |html, mode, line| s.borrow_mut().push((html, mode, line)));
+    let reply = ReplyBox::new(move |html, mode, line, _files| s.borrow_mut().push((html, mode, line)));
 
     let mut target = generate_sample_target(&mut generate_sample_rng(9), "ana@x.io", &["me@x.io"], &["bo@x.io"], false);
     target.date = "Mon, 3 Mar 2025".into();
@@ -156,12 +156,12 @@ fn gui_probe_reply_box_wiring() {
     println!("PROBE ctrl+enter consumed = {stop}, sends = {}", sent.borrow().len());
     assert!(stop && sent.borrow().len() == 2);
 
-    // Attachments are listed and keep Send off with a clear reason.
+    // Attachments are listed and no longer keep Send off; they travel with the reply.
     let file = std::env::temp_dir().join("gears-probe-attachment.txt");
     std::fs::write(&file, "hello").unwrap();
     i.add_files(vec![file.clone()]);
     println!("PROBE attached: chips visible = {}, send sensitive = {}, tip = {:?}", i.w.files.is_visible(), i.w.send.is_sensitive(), i.w.send.tooltip_text());
-    assert!(i.w.files.is_visible() && !i.w.send.is_sensitive());
+    assert!(i.w.files.is_visible() && i.w.send.is_sensitive());
     i.add_files(vec![std::env::temp_dir().join("gears-missing.bin")]);
     assert!(i.w.files_note.is_visible());
     i.attached.borrow_mut().items.clear();

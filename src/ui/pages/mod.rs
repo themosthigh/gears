@@ -5,6 +5,7 @@ pub mod mailbox;
 pub mod sign_in;
 mod breakpoints;
 mod cache_notice;
+mod mailbox_compose;
 mod mailbox_switch;
 mod pane_fit;
 pub mod pane_widths;

@@ -1,7 +1,7 @@
 //! Plain data of a message on its way out. No protocol or widget types in
 //! here; `compose_build` turns it into bytes and `smtp` delivers them.
 
-use super::ThreadMessage;
+use super::{OutFile, ThreadMessage};
 
 /// Everything needed to send one message. Addresses are bare (`ana@x.io`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -16,8 +16,11 @@ pub struct Outgoing {
     pub body: String,
     /// Sanitized HTML alternative (`compose::html_out::sanitize_outgoing`).
     // NOTE: when set, the message goes out as multipart/alternative with
-    // `body` as the text part. TODO(M4.5): attachments.
+    // `body` as the text part.
     pub html: Option<String>,
+    /// Files to attach; with any, the message is multipart/mixed around the
+    /// text (or text + HTML) part. Read by `attach::load` before sending.
+    pub attachments: Vec<OutFile>,
     /// Message-ID (no angle brackets) of the message being answered.
     pub in_reply_to: Option<String>,
     /// Ids (no angle brackets) of the whole conversation so far, oldest first.
