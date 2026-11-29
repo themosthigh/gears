@@ -161,6 +161,6 @@ impl ReplyBox {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 #[path = "gui_probe_reply_tests.rs"]
 mod gui_probe_reply;

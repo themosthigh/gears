@@ -4,6 +4,12 @@
 mod attachment_files;
 mod attachments;
 mod body;
+// NOTE: Linux renders HTML mail in a WebKitGTK view; other platforms have no
+// WebKitGTK, so `body_native` stands in under the same module name.
+#[cfg(target_os = "linux")]
+mod body_view;
+#[cfg(not(target_os = "linux"))]
+#[path = "body_native.rs"]
 mod body_view;
 mod card;
 mod card_header;
@@ -15,22 +21,27 @@ mod composer_layout;
 mod composer_parts;
 mod composer_wire;
 mod ctx;
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 mod gui_probe_tests;
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 mod gui_probe_width_tests;
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod images_banner;
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod page;
 pub(crate) mod palette;
 mod quote;
-mod send;
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod sanitize;
+mod send;
 mod state;
 mod style;
 mod thread;
 mod update;
 mod when;
+#[cfg(target_os = "linux")]
 mod web_env;
+#[cfg(target_os = "linux")]
 mod web_setup;
 
 use crate::ui::icons;

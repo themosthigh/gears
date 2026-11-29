@@ -10,6 +10,8 @@ use crate::mail::{MailSource, RemoteImage, TrustedSenders, fetch_remote_image};
 pub struct Ctx {
     pub source: Arc<dyn MailSource>,
     pub account: Account,
+    // NOTE: only the web view (Linux) consults the trusted senders.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub trusted: RefCell<TrustedSenders>,
 }
 
@@ -28,6 +30,7 @@ impl Ctx {
         });
     }
 
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     /// Fetches one remote image (see `mail::remote_image` for the rules).
     /// Callers must have checked that the user allowed images first.
     pub fn fetch_remote(&self, url: String, done: impl FnOnce(Result<RemoteImage, String>) + 'static) {

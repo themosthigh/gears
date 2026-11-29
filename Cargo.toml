@@ -33,7 +33,6 @@ futures = "0.3.34"
 toasty = { version = "0.11", default-features = false, features = ["sqlite"] }
 toasty-driver-sqlite = "0.11"
 ammonia = "4.2.5"
-webkit6 = "0.5"
 url = "2.5.9"
 sha2 = "0.11"
 # NOTE: SMTP + MIME only; no native-tls (IMAP already links it), rustls with ring via tokio.
@@ -42,6 +41,11 @@ lettre = { version = "=0.11.24", default-features = false, features = ["builder"
 
 [target.aarch64-apple-darwin]
 rustflags = ["-L/opt/homebrew/opt/libiconv/lib"]
+
+# NOTE: WebKitGTK only exists on Linux; macOS renders HTML mail natively
+# (see src/ui/reader/body_native.rs).
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit6 = "0.5"
 
 [dev-dependencies]
 tempfile = "3.27.0"

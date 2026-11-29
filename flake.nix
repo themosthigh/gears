@@ -40,6 +40,8 @@
           ] ++ pkgs.lib.optionals pkgs.stdenv.isLinux [
             libsecret
             dbus
+            # HTML mail view (webkit6)
+            webkitgtk_6_0
           ];
           nativeBuildInputs = with pkgs; [
             pkg-config

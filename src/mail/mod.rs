@@ -11,6 +11,7 @@ mod error;
 mod ids;
 mod imap;
 mod model;
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod remote_image;
 mod report;
 mod sample;
@@ -21,6 +22,7 @@ mod sample_thread;
 mod smtp;
 mod source;
 mod sync;
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod trusted_senders;
 
 #[cfg(test)]
