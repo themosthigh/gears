@@ -83,6 +83,9 @@ pub fn contrast(a: Rgba, b: Rgba) -> f64 {
 
 #[path = "web_palette.rs"]
 pub mod web;
+/// Fixed greys of the sidebar and the message list.
+#[path = "side_palette.rs"]
+pub mod side;
 
 #[cfg(test)]
 #[path = "gui_probe_theme_tests.rs"]

@@ -1,5 +1,5 @@
 // DUMMY
-//! Reader pane: star / unread toggles, reply and more menu, message body.
+//! Reader pane: star / unread toggles, message body and the reply bar.
 
 mod attachment_files;
 mod attachments;
@@ -44,6 +44,7 @@ use relm4::prelude::*;
 use super::components::status;
 use crate::mail::MailSource;
 pub use state::{Cmd, MessageView, Msg, Out};
+use state::{star_icon, star_tip, unread_icon, unread_tip};
 use state::State;
 
 #[relm4::component(pub)]
@@ -59,60 +60,27 @@ impl Component for MessageView {
                 // The subject is the heading in the body, so the title stays empty.
                 set_show_title: false,
 
-                pack_start = &gtk::ToggleButton {
-                    set_icon_name: icons::message::STARRED,
+                // NOTE: plain buttons, not toggles: the state lives in the model and shows
+                // only as the icon, so no checked background can stick.
+                pack_start = &gtk::Button {
+                    add_css_class: "flat",
                     #[watch]
-                    set_tooltip_text: Some(model.flag_tip("Star")),
+                    set_icon_name: star_icon(model.is_starred()),
                     #[watch]
-                    set_sensitive: model.can_flag(),
-                    #[watch]
-                    set_active: model.current.as_ref().is_some_and(|c| c.starred),
-                    connect_toggled[sender] => move |b| sender.input(Msg::StarToggled(b.is_active())),
-                },
-                pack_start = &gtk::ToggleButton {
-                    set_icon_name: icons::message::UNREAD,
-                    #[watch]
-                    set_tooltip_text: Some(model.flag_tip("Mark as unread")),
+                    set_tooltip_text: Some(model.flag_tip(star_tip(model.is_starred()))),
                     #[watch]
                     set_sensitive: model.can_flag(),
-                    #[watch]
-                    set_active: model.current.as_ref().is_some_and(|c| c.unread),
-                    connect_toggled[sender] => move |b| sender.input(Msg::UnreadToggled(b.is_active())),
+                    connect_clicked => Msg::ToggleStar,
                 },
-
-                // TODO: Reply, Labels, Forward, Archive, Spam and Trash need a
-                // writable `MailSource`; the buttons are placeholders for now.
-                pack_end = &gtk::MenuButton {
-                    set_icon_name: icons::chrome::MORE,
+                pack_start = &gtk::Button {
+                    add_css_class: "flat",
                     #[watch]
-                    set_tooltip_text: Some(model.tip("More")),
+                    set_icon_name: unread_icon(model.is_unread()),
                     #[watch]
-                    set_sensitive: model.can_write(),
-                    #[wrap(Some)]
-                    set_popover = &gtk::Popover {
-                        #[wrap(Some)]
-                        set_child = &gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            gtk::Button { set_label: "Forward", add_css_class: "flat" },
-                            gtk::Button { set_label: "Archive", add_css_class: "flat" },
-                            gtk::Button { set_label: "Spam", add_css_class: "flat" },
-                            gtk::Button { set_label: "Trash", add_css_class: "flat" },
-                        },
-                    },
-                },
-                pack_end = &gtk::Button {
-                    set_icon_name: icons::folder::LABEL,
+                    set_tooltip_text: Some(model.flag_tip(unread_tip(model.is_unread()))),
                     #[watch]
-                    set_tooltip_text: Some(model.tip("Labels")),
-                    #[watch]
-                    set_sensitive: model.can_write(),
-                },
-                pack_end = &gtk::Button {
-                    set_icon_name: icons::message::REPLY,
-                    set_tooltip_text: Some("Reply"),
-                    #[watch]
-                    set_sensitive: model.current.is_some(),
-                    connect_clicked => Msg::FocusComposer,
+                    set_sensitive: model.can_flag(),
+                    connect_clicked => Msg::ToggleUnread,
                 },
             },
 
@@ -182,12 +150,7 @@ impl Component for MessageView {
         style::install(&root);
         let s = sender.clone();
         let reply = composer::ReplyBox::new(move |text, mode, line| s.input(Msg::Send(text, mode.kind(), line)));
-        let s = sender.clone();
-        reply.set_popout(move |html, mode, line| s.input(Msg::PopOut(html, mode.kind(), line)));
-        // NOTE: replies need `send`; the placeholder buttons (More, Labels)
-        // wait for forward and drafts, so they follow `drafts` instead.
         let read_only = !source.capabilities().send;
-        let placeholders = source.capabilities().drafts;
         let flags = source.capabilities().flags;
         reply.set_read_only(read_only);
         let model = MessageView {
@@ -197,7 +160,6 @@ impl Component for MessageView {
             state: State::Empty,
             thread: vec![],
             reply,
-            placeholders,
             draft: None,
             flags,
             pending_focus: false,

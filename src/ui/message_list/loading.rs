@@ -11,6 +11,14 @@ use super::state::{Cmd, Load, MessageList, Out};
 use crate::mail::{MessageSummary, Page};
 
 impl MessageList {
+    /// Tells the sidebar when a reload starts or ends; silent when unchanged.
+    pub(super) fn report_busy(&mut self, sender: &ComponentSender<Self>) {
+        let busy = self.pager.reloading();
+        if std::mem::replace(&mut self.reported_busy, busy) != busy {
+            let _ = sender.output(Out::Busy(busy));
+        }
+    }
+
     /// Requests the next page unless one is pending or the list ended. The
     /// first page is answered twice: saved rows at once, then the server's.
     pub(super) fn load_more(&mut self, sender: &ComponentSender<Self>, auto: bool) {

@@ -71,7 +71,7 @@ impl SimpleComponent for SignInPages {
                 add_named[Some("restoring")] = &adw::StatusPage {
                     set_title: "Loading",
                     #[wrap(Some)]
-                    set_child = &gtk::Spinner { set_spinning: true, set_height_request: 32 },
+                    set_child = &adw::Spinner { set_height_request: 32 },
                 },
 
                 add_named[Some("signed_out")] = &adw::StatusPage {
@@ -95,7 +95,7 @@ impl SimpleComponent for SignInPages {
                     set_child = &gtk::Box {
                         set_orientation: gtk::Orientation::Vertical,
                         set_spacing: 12,
-                        gtk::Spinner { set_spinning: true, set_height_request: 32 },
+                        adw::Spinner { set_height_request: 32 },
                         gtk::Button {
                             set_label: "Copy link",
                             set_halign: gtk::Align::Center,

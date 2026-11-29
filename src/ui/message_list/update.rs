@@ -47,6 +47,10 @@ impl MessageList {
                 sender.oneshot_command(async move { Cmd::Folders(account.email.clone(), source.folders(&account).await) });
             }
             Msg::Refresh => self.restart(sender, true),
+            Msg::ToggleSearch => {
+                let open = !self.search_open;
+                self.handle(w, Msg::SearchToggled(open), sender, root);
+            }
             Msg::SearchToggled(open) => {
                 // NOTE: search is unavailable while rows are selected.
                 if open && !self.selection.is_empty() {

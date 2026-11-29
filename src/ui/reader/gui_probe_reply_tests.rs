@@ -1,6 +1,6 @@
 //! Needs a display: `cargo test gui_probe_reply -- --ignored --nocapture`.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -66,9 +66,6 @@ fn gui_probe_reply_box_wiring() {
     let sent = Rc::new(RefCell::new(Vec::<(String, Mode, String)>::new()));
     let s = sent.clone();
     let reply = ReplyBox::new(move |html, mode, line| s.borrow_mut().push((html, mode, line)));
-    let popped = Rc::new(Cell::new(0));
-    let p = popped.clone();
-    reply.set_popout(move |_, _, _| p.set(p.get() + 1));
 
     let mut target = generate_sample_target(&mut generate_sample_rng(9), "ana@x.io", &["me@x.io"], &["bo@x.io"], false);
     target.date = "Mon, 3 Mar 2025".into();
@@ -84,10 +81,13 @@ fn gui_probe_reply_box_wiring() {
     let i = reply.0.clone();
     let root = reply.widget().clone().upcast::<gtk::Widget>();
 
-    // Resting: no web view, the card's inside hidden, the avatar outside the card.
+    // Resting: no web view, the card's inside hidden, no avatar, no border, one big target.
     println!("PROBE resting: web view = {}, open card visible = {}", find::<webkit6::WebView>(&root, &|_| true).is_some(), i.w.open.is_visible());
     assert!(find::<webkit6::WebView>(&root, &|_| true).is_none() && !i.w.open.is_visible() && i.w.rest.is_visible());
-    assert!(i.w.avatar.parent().is_some_and(|p| p == i.w.root) && !i.w.avatar.is_ancestor(&i.w.rest.parent().unwrap()));
+    assert!(i.w.card.has_css_class("resting"));
+    let bar = i.w.rest.compute_bounds(&i.w.root).expect("bounds");
+    assert!(bar.x() == 0.0 && bar.width() as i32 >= i.w.root.width() && (bar.height() - crate::ui::components::style::BOTTOM_BAR_HEIGHT as f32).abs() <= 1.0, "the resting button fills the whole bar");
+    assert_eq!(i.w.mode_btn.icon_name().as_deref(), Some("mail-reply-sender-symbolic"));
 
     // The first typed character expands the box and is replayed into the editor.
     let typing = i.w.rest.observe_controllers().into_iter().flatten().filter_map(|o| o.downcast::<gtk::EventControllerKey>().ok()).next().expect("key controller");
@@ -169,10 +169,22 @@ fn gui_probe_reply_box_wiring() {
     assert!(i.w.send.is_sensitive());
     let _ = std::fs::remove_file(file);
 
-    // Pop-out hands over the HTML; Discard with content asks first, so nothing collapses.
-    i.w.popout.emit_clicked();
-    pump(Duration::from_millis(500));
-    assert_eq!(popped.get(), 1);
+    // The mode icon follows the choice; Reply all swaps it.
+    assert!(!i.w.card.has_css_class("resting"));
+    i.mode.set(Mode::ReplyAll);
+    i.refresh();
+    assert_eq!(i.w.mode_btn.icon_name().as_deref(), Some("mail-reply-all-symbolic"));
+    i.mode.set(Mode::Reply);
+    i.refresh();
+
+    // Layout: Send is icon-only at the right end of the actions row, Discard top right.
+    assert_eq!(i.w.send.icon_name().as_deref(), Some("mail-send-symbolic"));
+    assert!(i.w.send.label().is_none() && i.w.send.has_css_class("suggested-action"));
+    assert_eq!(i.w.send.tooltip_text().as_deref(), Some("Send (Ctrl+Enter)"));
+    assert!(i.w.send.next_sibling().is_none(), "Send ends the actions row");
+    assert!(i.w.discard.parent().is_some_and(|p| p.last_child().is_some_and(|l| l == i.w.discard)), "Discard ends the top row");
+
+    // Discard with content asks first, so nothing collapses.
     i.w.discard.emit_clicked();
     pump(Duration::from_millis(300));
     assert!(i.w.open.is_visible(), "discard must ask before clearing a draft with text");

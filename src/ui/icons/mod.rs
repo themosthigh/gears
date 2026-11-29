@@ -36,6 +36,7 @@ pub mod message {
     pub const STARRED: &str = "starred-symbolic";
     pub const UNSTARRED: &str = "non-starred-symbolic";
     pub const REPLY: &str = "mail-reply-sender-symbolic";
+    pub const REPLY_ALL: &str = "mail-reply-all-symbolic";
     pub const MOVE_TO: &str = "send-to-symbolic";
     pub const ARCHIVE: &str = "folder-download-symbolic";
     pub const DELETE: &str = super::folder::TRASH;
@@ -45,7 +46,8 @@ pub mod message {
 
 /// Composer controls.
 pub mod compose {
-    pub const SEND: &str = "go-up-symbolic";
+    /// Same glyph as the Sent folder.
+    pub const SEND: &str = super::folder::SENT;
     pub const EXPAND: &str = "view-fullscreen-symbolic";
     pub const COLLAPSE: &str = "view-restore-symbolic";
 
@@ -69,7 +71,6 @@ pub mod compose {
     pub const LINK: &str = "insert-link-symbolic";
     pub const COLOUR: &str = "color-select-symbolic";
     pub const ATTACH: &str = "mail-attachment-symbolic";
-    pub const POPOUT: &str = "window-new-symbolic";
     pub const DISCARD: &str = super::folder::TRASH;
 }
 
@@ -130,10 +131,10 @@ pub const ALL: &[&str] = &[
     message::STARRED,
     message::UNSTARRED,
     message::REPLY,
+    message::REPLY_ALL,
     message::MOVE_TO,
     message::ARCHIVE,
     message::SELECT_ALL,
-    compose::SEND,
     compose::EXPAND,
     compose::COLLAPSE,
     compose::UNDO,
@@ -154,7 +155,6 @@ pub const ALL: &[&str] = &[
     compose::LINK,
     compose::COLOUR,
     compose::ATTACH,
-    compose::POPOUT,
     chrome::MENU,
     chrome::MORE,
     chrome::SIDEBAR,

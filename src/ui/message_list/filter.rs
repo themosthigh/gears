@@ -11,6 +11,7 @@ use relm4::RelmWidgetExt;
 use relm4::prelude::*;
 
 use crate::mail::{Filter, MessageSummary};
+use crate::ui::components::style::{BOTTOM_BAR_HEIGHT, BOTTOM_BAR_PAD};
 
 /// Case-insensitive match on sender, subject and snippet. An empty query
 /// matches everything.
@@ -58,7 +59,8 @@ impl SimpleComponent for FilterSwitcher {
         root.set_hexpand(true);
         root.set_halign(gtk::Align::Fill);
         root.set_homogeneous(true);
-        root.set_margin_all(6);
+        root.set_margin_all(BOTTOM_BAR_PAD);
+        root.set_height_request(BOTTOM_BAR_HEIGHT - 2 * BOTTOM_BAR_PAD);
         root.add_css_class("linked");
         root
     }

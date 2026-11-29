@@ -4,17 +4,18 @@
 //! use (see `composer_editor`).
 //!
 //! ```text
-//!  (avatar)  .--------------------------------------------.
-//!            | [reply v]  ana@x.io, bo@x.io           [out] |
-//!            | (editor)                                     |
-//!            | [•••]  (quoted original, when shown)         |
-//!            | [file.pdf 1.2 MB x]                          |
-//!            | (Aa bar: font | size | B I U colour | ...)    |
-//!            | [ Send ] [Aa] [clip] [link] [more]    [bin]  |
-//!            '--------------------------------------------'
+//!  .--------------------------------------------.
+//!  | [reply v]  ana@x.io, bo@x.io          [bin] |
+//!  | (editor)                                    |
+//!  | [•••]  (quoted original, when shown)        |
+//!  | [file.pdf 1.2 MB x]                         |
+//!  | (Aa bar: font | size | B I U colour | ...)   |
+//!  | [Aa] [clip] [link]                   [send] |
+//!  '--------------------------------------------'
 //! ```
+//!
+//! NOTE: at rest the whole bar is one flat button (see [`Parts::set_resting`]).
 
-use crate::ui::components::avatar;
 use crate::ui::icons;
 use relm4::gtk;
 use relm4::gtk::prelude::*;
@@ -23,7 +24,8 @@ use super::composer_layout::Mode;
 
 pub struct Parts {
     pub root: gtk::Box,
-    pub avatar: relm4::adw::Avatar,
+    /// The bordered surface; borderless and padding-free while resting.
+    pub card: gtk::Box,
     /// The resting one-line pill; stands in for the editor until it is needed.
     pub rest: gtk::Button,
     pub hint: gtk::Label,
@@ -33,7 +35,6 @@ pub struct Parts {
     pub mode_btn: gtk::MenuButton,
     pub menu: gtk::Box,
     pub pop: gtk::Popover,
-    pub popout: gtk::Button,
     /// Holds the editor once it exists.
     pub editor_box: gtk::Box,
     pub chip: gtk::ToggleButton,
@@ -45,7 +46,6 @@ pub struct Parts {
     pub send: gtk::Button,
     pub aa: gtk::ToggleButton,
     pub attach: gtk::Button,
-    pub spell: gtk::CheckButton,
     pub discard: gtk::Button,
 }
 
@@ -59,35 +59,6 @@ fn flat(icon: &str, tip: &str) -> gtk::Button {
     b
 }
 
-fn more_menu() -> (gtk::MenuButton, gtk::CheckButton) {
-    let spell = gtk::CheckButton::with_label("Check spelling");
-    spell.set_active(true);
-    // TODO: plain-text mode (send text/plain only); needs the editor to export text.
-    let plain = gtk::Button::with_label("Plain text mode");
-    plain.add_css_class("flat");
-    plain.set_sensitive(false);
-    plain.set_tooltip_text(Some("Not available yet"));
-
-    let col = gtk::Box::new(gtk::Orientation::Vertical, 4);
-    col.set_margin_top(6);
-    col.set_margin_bottom(6);
-    col.set_margin_start(6);
-    col.set_margin_end(6);
-    col.append(&spell);
-    col.append(&plain);
-
-    let pop = gtk::Popover::new();
-    pop.set_child(Some(&col));
-    let m = gtk::MenuButton::new();
-    m.set_icon_name(icons::chrome::MORE);
-    m.set_popover(Some(&pop));
-    m.add_css_class("flat");
-    m.set_focus_on_click(false);
-    m.set_tooltip_text(Some("More options"));
-    m.update_property(&[gtk::accessible::Property::Label("More options")]);
-    (m, spell)
-}
-
 pub fn build() -> Parts {
     let hint = gtk::Label::new(None);
     hint.add_css_class("dim-label");
@@ -96,10 +67,12 @@ pub fn build() -> Parts {
     rest.set_child(Some(&hint));
     rest.add_css_class("flat");
     rest.add_css_class("reply-rest");
+    // The same height as the list's filter bar; the card does not count when open.
+    rest.set_height_request(crate::ui::components::style::BOTTOM_BAR_HEIGHT);
     rest.update_property(&[gtk::accessible::Property::Label("Write a reply")]);
 
     let mode_btn = gtk::MenuButton::new();
-    mode_btn.set_icon_name(icons::message::REPLY);
+    mode_btn.set_icon_name(Mode::Reply.icon());
     mode_btn.set_always_show_arrow(true);
     mode_btn.add_css_class("flat");
     mode_btn.set_focus_on_click(false);
@@ -118,9 +91,10 @@ pub fn build() -> Parts {
     addr.update_property(&[gtk::accessible::Property::Label("Recipients")]);
     addr.set_tooltip_text(Some("Recipients, separated by commas"));
 
-    let popout = flat(icons::compose::POPOUT, "Open in a separate window");
+    // NOTE: Discard sits top right, where a pop-out button used to be.
+    let discard = flat(icons::compose::DISCARD, "Discard draft");
     let top = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    for w in [mode_btn.upcast_ref::<gtk::Widget>(), addr.upcast_ref(), popout.upcast_ref()] {
+    for w in [mode_btn.upcast_ref::<gtk::Widget>(), addr.upcast_ref(), discard.upcast_ref()] {
         top.append(w);
     }
 
@@ -143,9 +117,10 @@ pub fn build() -> Parts {
 
     let bar_slot = gtk::Box::new(gtk::Orientation::Vertical, 0);
 
-    let send = gtk::Button::with_label("Send");
+    // Icon only; `Inner::refresh` keeps the tooltip ("Send (Ctrl+Enter)" when ready) and sensitivity.
+    let send = gtk::Button::from_icon_name(icons::compose::SEND);
     send.add_css_class("suggested-action");
-    send.add_css_class("pill");
+    send.set_tooltip_text(Some("Send (Ctrl+Enter)"));
     send.update_property(&[gtk::accessible::Property::Label("Send")]);
     let aa = gtk::ToggleButton::with_label("Aa");
     aa.add_css_class("flat");
@@ -153,13 +128,11 @@ pub fn build() -> Parts {
     aa.set_tooltip_text(Some("Formatting options"));
     aa.update_property(&[gtk::accessible::Property::Label("Show formatting bar")]);
     let attach = flat(icons::compose::ATTACH, "Attach files");
-    let (more, spell) = more_menu();
-    let discard = flat(icons::compose::DISCARD, "Discard draft");
 
     let spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     spacer.set_hexpand(true);
     let actions = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-    for w in [send.upcast_ref::<gtk::Widget>(), aa.upcast_ref(), attach.upcast_ref(), more.upcast_ref(), spacer.upcast_ref(), discard.upcast_ref()] {
+    for w in [aa.upcast_ref::<gtk::Widget>(), attach.upcast_ref(), spacer.upcast_ref(), send.upcast_ref()] {
         actions.append(w);
     }
 
@@ -175,18 +148,25 @@ pub fn build() -> Parts {
     card.append(&rest);
     card.append(&open);
 
-    // NOTE: the avatar sits outside the card, at its top left, as in Gmail.
-    let avatar = avatar::build("", avatar::Size::Card);
-    avatar.set_valign(gtk::Align::Start);
-    avatar.set_margin_top(4);
-
-    let root = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-    root.set_margin_top(8);
-    root.set_margin_bottom(8);
-    root.set_margin_start(12);
-    root.set_margin_end(12);
-    root.append(&avatar);
+    // NOTE: no avatar; the root's margins are set by `set_resting` so that,
+    // at rest, the button reaches the edges of the bottom bar.
+    let root = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     root.append(&card);
 
-    Parts { root, avatar, rest, hint, open, addr, mode_btn, menu, pop, popout, editor_box, chip, files, files_note, bar_slot, actions, send, aa, attach, spell, discard }
+    let parts = Parts { root, card, rest, hint, open, addr, mode_btn, menu, pop, editor_box, chip, files, files_note, bar_slot, actions, send, aa, attach, discard };
+    parts.set_resting(true);
+    parts
+}
+
+impl Parts {
+    /// Resting: one borderless, edge-to-edge click target. Open: the bordered
+    /// card inset from the pane's edges.
+    pub fn set_resting(&self, resting: bool) {
+        let m = if resting { 0 } else { 8 };
+        self.root.set_margin_top(m);
+        self.root.set_margin_bottom(m);
+        self.root.set_margin_start(m + if resting { 0 } else { 4 });
+        self.root.set_margin_end(m + if resting { 0 } else { 4 });
+        if resting { self.card.add_css_class("resting") } else { self.card.remove_css_class("resting") }
+    }
 }

@@ -57,14 +57,6 @@ pub fn settings() -> Settings {
     s
 }
 
-/// Turns spell checking on or off for every composer view.
-pub fn set_spell_check(on: bool) {
-    ENV.with(|env| {
-        let (context, _) = env.get_or_init(|| (WebContext::new(), NetworkSession::new_ephemeral()));
-        context.set_spell_checking_enabled(on);
-    });
-}
-
 /// An editable view whose reports (JSON text) go to `on_report`.
 pub fn new_view(on_report: impl Fn(String) + 'static) -> WebView {
     let content = UserContentManager::new();

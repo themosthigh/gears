@@ -53,19 +53,16 @@ impl MessageView {
                 }
             }
             Msg::Send(html, kind, line) => self.send(html, kind, line, sender),
-            Msg::PopOut(html, kind, line) => self.pop_out(html, kind, line),
-            // NOTE: programmatic `set_active` from #[watch] re-enters here with
-            // the value the model already has, so only real changes are sent.
-            Msg::StarToggled(v) => {
-                if let Some(c) = self.current.as_mut().filter(|c| c.starred != v) {
-                    c.starred = v;
-                    let _ = sender.output(Out::StarChanged(c.id.clone(), v));
+            Msg::ToggleStar => {
+                if let Some(c) = self.current.as_mut() {
+                    c.starred = !c.starred;
+                    let _ = sender.output(Out::StarChanged(c.id.clone(), c.starred));
                 }
             }
-            Msg::UnreadToggled(v) => {
-                if let Some(c) = self.current.as_mut().filter(|c| c.unread != v) {
-                    c.unread = v;
-                    let _ = sender.output(Out::UnreadChanged(c.id.clone(), v));
+            Msg::ToggleUnread => {
+                if let Some(c) = self.current.as_mut() {
+                    c.unread = !c.unread;
+                    let _ = sender.output(Out::UnreadChanged(c.id.clone(), c.unread));
                 }
             }
         }

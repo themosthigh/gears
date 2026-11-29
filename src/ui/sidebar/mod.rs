@@ -2,6 +2,7 @@
 //! Sidebar: smart views, collapsible Folders, bottom account switcher.
 
 mod counts;
+mod refresh;
 mod row;
 mod state;
 mod switch;
@@ -33,17 +34,38 @@ impl Component for Sidebar {
 
     view! {
         adw::ToolbarView {
+            add_css_class: crate::ui::reader::palette::side::SIDEBAR_CLASS,
+
             // Row 1: only Refresh (far left) and the menu (far right).
             add_top_bar = &adw::HeaderBar {
                 set_show_title: false,
 
+                // The icon turns into a spinner while the list reloads.
+                // NOTE: a plain flat button; no focus ring or checked look may stick after a click.
                 pack_start = &gtk::Button {
-                    set_icon_name: icons::chrome::REFRESH,
-                    set_tooltip_text: Some("Refresh"),
+                    add_css_class: "flat",
+                    set_focus_on_click: false,
+                    #[watch]
+                    set_tooltip_text: Some(refresh::tip(model.spin.shown())),
                     connect_clicked => Msg::Refresh,
+
+                    #[wrap(Some)]
+                    set_child = &gtk::Stack {
+                        #[watch]
+                        set_visible_child_name: refresh::page(model.spin.shown()),
+                        add_named[Some("idle")] = &gtk::Image { set_icon_name: Some(icons::chrome::REFRESH) },
+                        // NOTE: `adw::Spinner` draws itself; `gtk::Spinner` needs the theme's
+                        // `process-working-symbolic`, missing from Adwaita, and showed nothing.
+                        add_named[Some("busy")] = &adw::Spinner {
+                            set_size_request: (16, 16),
+                            set_halign: gtk::Align::Center,
+                            set_valign: gtk::Align::Center,
+                        },
+                    },
                 },
 
                 pack_end = &gtk::MenuButton {
+                    add_css_class: "flat",
                     set_icon_name: icons::chrome::MENU,
                     set_primary: true,
                     set_menu_model: Some(&header::primary_menu()),
@@ -85,6 +107,7 @@ impl Component for Sidebar {
             error: None,
             folders_section: Section::new("Folders", true),
             switcher: AccountSwitcher::new(),
+            spin: Default::default(),
         };
         let widgets = view_output!();
 
@@ -117,6 +140,7 @@ impl Component for Sidebar {
                 self.accounts = accounts;
                 self.active = active;
                 switch::reset_nav(&mut self.folders, &mut self.selected, &mut self.error);
+                self.spin.reset();
                 self.load(&sender);
             }
             Msg::ViewActivated(id) => {
@@ -132,7 +156,17 @@ impl Component for Sidebar {
             }
             Msg::AdjustUnread { view, delta } => state::adjust_unread(&mut self.folders, &view, delta),
             Msg::RefreshCounts => self.refresh_counts(&sender),
+            Msg::SpinMin(epoch) => self.spin.min_elapsed(epoch),
+            Msg::SpinGiveUp(epoch) => self.spin.give_up(epoch),
+            Msg::SetRefreshing(on) => {
+                if let Some(epoch) = self.spin.list(on) {
+                    self.spin_timers(epoch, &sender);
+                }
+            }
+            // NOTE: optimistic: the spinner shows before the list answers.
             Msg::Refresh => {
+                let epoch = self.spin.start();
+                self.spin_timers(epoch, &sender);
                 let _ = sender.output(Out::Refresh);
             }
             Msg::AddAccount => {
@@ -199,6 +233,7 @@ impl Component for Sidebar {
             }
             // Only avatars change: no list rebuild.
             Cmd::Photo(email, bytes) => switch::set_photo(&email, bytes),
+
         }
         self.update_view(widgets, sender);
         if before != (self.folders.clone(), self.error.clone(), self.unread.clone()) {

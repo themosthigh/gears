@@ -85,10 +85,14 @@ pub const LAYERS: [&str; 7] = [
     ".reader-pane .thread-message",
 ];
 
-/// One rule for every layer in [`LAYERS`].
+/// One rule for every layer in [`LAYERS`], and the flat header and bars.
 fn surface_rule() -> String {
     format!(
-        "{} {{ background-color: @{SURFACE_NAME}; background-image: none; box-shadow: none; }}\n",
+        "{} {{ background-color: @{SURFACE_NAME}; background-image: none; box-shadow: none; }}
+/* NOTE: no border or divider under the header or around the bars; state shows as the icon only. */
+.reader-pane headerbar, .reader-pane .top-bar, .reader-pane .bottom-bar {{ border: none; box-shadow: none; }}
+.reader-pane headerbar button:checked {{ background: none; box-shadow: none; }}
+",
         LAYERS.join(",\n")
     )
 }

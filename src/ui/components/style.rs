@@ -32,9 +32,6 @@ const CSS: &str = "
 .reply-text, .reply-text text {
     background: transparent;
 }
-.row-checked {
-    background: alpha(@accent_bg_color, 0.14);
-}
 .date-header {
     font-weight: bold;
     font-size: smaller;
@@ -43,7 +40,20 @@ const CSS: &str = "
 }
 ";
 
+#[cfg(test)]
+pub fn css() -> &'static str {
+    CSS
+}
+
+/// Height of a one-row bottom bar (margins included): the list's All / Read /
+/// Unread / Starred switcher and the resting reply bar share it, so the two
+/// panes' bottoms line up.
+pub const BOTTOM_BAR_HEIGHT: i32 = 46;
+/// Margin around a bar's controls; the switcher's own height is what remains.
+pub const BOTTOM_BAR_PAD: i32 = 6;
+
 /// Call once the display exists (from the root component's `init`).
 pub fn install() {
     relm4::set_global_css(CSS);
+    super::super::reader::palette::side::install();
 }

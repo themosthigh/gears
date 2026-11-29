@@ -155,7 +155,7 @@ fn gui_probe_editor_behaviour() {
     pump(Duration::from_millis(500));
     let bg = eval(&view, "getComputedStyle(document.body).backgroundColor");
     println!("PROBE dark background = {bg}");
-    assert_eq!(bg, "rgb(36, 36, 36)");
+    assert_eq!(bg, "rgb(27, 27, 27)");
     ed.emit(In::SetDark(false));
     pump(Duration::from_millis(500));
     assert_eq!(eval(&view, "getComputedStyle(document.body).backgroundColor"), "rgb(255, 255, 255)");

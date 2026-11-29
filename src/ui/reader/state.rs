@@ -6,6 +6,7 @@ use std::sync::Arc;
 use relm4::prelude::*;
 
 use crate::auth::Account;
+use crate::ui::icons;
 use super::composer::ReplyBox;
 use crate::mail::{MailSource, Message, MessageSummary, ReplyKind, ThreadMessage};
 
@@ -24,9 +25,6 @@ pub struct MessageView {
     pub(super) state: State,
     pub(super) thread: Vec<ThreadMessage>,
     pub(super) reply: ReplyBox,
-    /// More and Labels are placeholders until forward and drafts exist; on
-    /// only for sources that claim `Caps::drafts`.
-    pub(super) placeholders: bool,
     /// The Message-ID of the reply being sent and what it was made of, kept
     /// until it is delivered so a retry of the same text is the same message.
     pub(super) draft: Option<(u64, String)>,
@@ -38,21 +36,40 @@ pub struct MessageView {
     pub(super) shown: Option<Message>,
 }
 
+/// Outline star when unstarred, filled when starred.
+pub(super) fn star_icon(starred: bool) -> &'static str {
+    if starred { icons::message::STARRED } else { icons::message::UNSTARRED }
+}
+
+pub(super) fn star_tip(starred: bool) -> &'static str {
+    if starred { "Remove star" } else { "Star" }
+}
+
+/// Closed envelope while unread, open envelope once read.
+pub(super) fn unread_icon(unread: bool) -> &'static str {
+    if unread { icons::message::UNREAD } else { icons::message::READ }
+}
+
+/// What a click does: an unread message is marked as read, and the reverse.
+pub(super) fn unread_tip(unread: bool) -> &'static str {
+    if unread { "Mark as read" } else { "Mark as unread" }
+}
+
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug)]
 pub enum Msg {
     Show { account: Account, summary: MessageSummary },
     Clear,
     Retry,
-    StarToggled(bool),
-    UnreadToggled(bool),
+    /// The header buttons: flip the open message's flag.
+    ToggleStar,
+    ToggleUnread,
     /// Flags changed from outside (bulk actions in the list).
     Sync(MessageSummary),
     FocusComposer,
     /// The draft's sanitized HTML and who it answers.
     /// Also the recipient line as typed; it is validated again on send.
     Send(String, ReplyKind, String),
-    PopOut(String, ReplyKind, String),
 }
 
 #[derive(Debug)]
@@ -79,11 +96,6 @@ impl MessageView {
         }
     }
 
-    /// Tooltip of a write action: why it is off, or what it does.
-    pub(super) fn tip(&self, normal: &'static str) -> &'static str {
-        if self.placeholders { normal } else { crate::ui::components::menu_item::READ_ONLY_TIP }
-    }
-
     /// Star and unread only need flag support, which a source can have
     /// without being able to send.
     pub(super) fn can_flag(&self) -> bool {
@@ -94,9 +106,12 @@ impl MessageView {
         if self.flags { normal } else { crate::ui::components::menu_item::READ_ONLY_TIP }
     }
 
-    /// Whether a write action of the open message can be used.
-    pub(super) fn can_write(&self) -> bool {
-        self.current.is_some() && self.placeholders
+    pub(super) fn is_starred(&self) -> bool {
+        self.current.as_ref().is_some_and(|c| c.starred)
+    }
+
+    pub(super) fn is_unread(&self) -> bool {
+        self.current.as_ref().is_some_and(|c| c.unread)
     }
 
     /// What the cards of the open account need; `None` before one is chosen.
@@ -128,3 +143,7 @@ impl MessageView {
         });
     }
 }
+
+#[cfg(test)]
+#[path = "state_tests.rs"]
+mod tests;

@@ -26,8 +26,8 @@ impl Footer {
         let root = gtk::Stack::new();
         root.add_named(&gtk::Box::new(gtk::Orientation::Horizontal, 0), Some("hidden"));
 
-        let spinner = gtk::Spinner::new();
-        spinner.set_spinning(true);
+        let spinner = relm4::adw::Spinner::new();
+        spinner.set_size_request(16, 16);
         root.add_named(&centered(&spinner), Some("loading"));
 
         // Saved rows are showing; this is a hint, not a loader.

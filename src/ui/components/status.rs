@@ -14,8 +14,9 @@ pub fn empty(icon: &str, title: &str, hint: Option<&str>) -> adw::StatusPage {
 }
 
 pub fn loading() -> adw::StatusPage {
-    let spinner = gtk::Spinner::new();
-    spinner.set_spinning(true);
+    // NOTE: `adw::Spinner`, not `gtk::Spinner`: the latter draws the theme's
+    // `process-working-symbolic`, which Adwaita does not ship (it drew nothing).
+    let spinner = adw::Spinner::new();
     spinner.set_height_request(32);
 
     let page = adw::StatusPage::new();

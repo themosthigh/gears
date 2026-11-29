@@ -10,7 +10,7 @@ use relm4::prelude::*;
 
 use super::composer::{Inner, Then};
 use super::composer_layout::Mode;
-use crate::ui::compose::{editor, editor_web};
+use crate::ui::compose::editor;
 use crate::ui::dialogs::discard_draft;
 
 pub(super) fn wire(inner: &Rc<Inner>, menu: &gtk::Box, pop: &gtk::Popover) {
@@ -33,10 +33,7 @@ pub(super) fn wire(inner: &Rc<Inner>, menu: &gtk::Box, pop: &gtk::Popover) {
     let i = inner.clone();
     inner.w.send.connect_clicked(move |_| i.request(Then::Send));
     let i = inner.clone();
-    inner.w.popout.connect_clicked(move |_| i.request(Then::PopOut));
-    let i = inner.clone();
     inner.w.attach.connect_clicked(move |_| i.pick_files());
-    inner.w.spell.connect_toggled(|c| editor_web::set_spell_check(c.is_active()));
 
     // The quoted original is shown or hidden inside the page; it is sent either way.
     let i = inner.clone();

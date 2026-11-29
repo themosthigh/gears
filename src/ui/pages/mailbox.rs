@@ -176,6 +176,7 @@ impl Component for Mailbox {
             Msg::List(message_list::Out::UnreadDelta { view, delta }) => {
                 self.sidebar.emit(sidebar::Msg::AdjustUnread { view, delta });
             }
+            Msg::List(message_list::Out::Busy(b)) => self.sidebar.emit(sidebar::Msg::SetRefreshing(b)),
             Msg::List(message_list::Out::NewMail) => self.sidebar.emit(sidebar::Msg::RefreshCounts),
             Msg::List(message_list::Out::Toast { text, undo }) => {
                 let t = match undo {
