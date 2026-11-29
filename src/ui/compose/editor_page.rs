@@ -1,6 +1,8 @@
 //! The page the composer's editor loads: policy meta, light and dark CSS and
 //! the reporting script. Pure strings, tested without a display.
 
+use crate::ui::reader::palette;
+
 /// Name of the script message handler the reports arrive on.
 pub const HANDLER: &str = "gearsCompose";
 /// Isolated JavaScript world of our own script; the page never sees it.
@@ -26,17 +28,17 @@ pub const SHOW_QUOTE: &str = "document.documentElement.setAttribute('data-quote'
 /// Page colours as (canvas, text, placeholder, link, quote rule); the contrast
 /// tests in `reader::palette_tests` check each against the canvas.
 #[cfg_attr(not(test), allow(dead_code))]
-pub const LIGHT: [&str; 5] = ["#ffffff", "#1f1f1f", "#6b6b6b", "#1a5fb4", "#8c8c8c"];
+pub const LIGHT: [&str; 5] = [palette::SURFACE_LIGHT, "#1f1f1f", "#6b6b6b", "#1a5fb4", "#8c8c8c"];
 #[cfg_attr(not(test), allow(dead_code))]
-pub const DARK: [&str; 5] = ["#242424", "#ebebeb", "#a8a8a8", "#78aeed", "#8c8c8c"];
+pub const DARK: [&str; 5] = [palette::SURFACE_DARK, "#ebebeb", "#a8a8a8", "#78aeed", "#8c8c8c"];
 
 /// Quote folding, page side: hides the trailing quoted original while the
 /// page says `data-quote=hidden`. It stays in the document, so it is still sent.
 const QUOTE_CSS: &str = "html[data-quote=hidden] #gears-editor>blockquote:last-child{display:none}";
 
 const CSS: &str = "\
-:root{color-scheme:light;--bg:#ffffff;--fg:#1f1f1f;--hint:#6b6b6b;--rule:#8c8c8c;--link:#1a5fb4}\
-:root[data-theme=dark]{color-scheme:dark;--bg:#242424;--fg:#ebebeb;--hint:#a8a8a8;--link:#78aeed}\
+:root{color-scheme:light;--bg:@LIGHT@;--fg:#1f1f1f;--hint:#6b6b6b;--rule:#8c8c8c;--link:#1a5fb4}\
+:root[data-theme=dark]{color-scheme:dark;--bg:@DARK@;--fg:#ebebeb;--hint:#a8a8a8;--link:#78aeed}\
 #gears-editor[data-empty]>:first-child::before{content:attr(data-placeholder);color:var(--hint);pointer-events:none;position:absolute}\
 html,body{margin:0;padding:0;background:var(--bg);color:var(--fg)}\
 body{font:14px/1.5 system-ui,sans-serif;min-height:100vh;overflow-wrap:anywhere;caret-color:var(--fg)}\
@@ -82,13 +84,14 @@ soon();}})();"
 /// `placeholder` shows while nothing is written; `fold_quote` starts with the
 /// trailing quoted original hidden.
 pub fn document(body: &str, dark: bool, placeholder: &str, fold_quote: bool) -> String {
+    let css = CSS.replace("@LIGHT@", palette::SURFACE_LIGHT).replace("@DARK@", palette::SURFACE_DARK);
     let theme = if dark { "dark" } else { "light" };
     let fold = if fold_quote { "hidden" } else { "shown" };
     let hint = placeholder.replace('&', "&amp;").replace('"', "&quot;").replace('<', "&lt;").replace('>', "&gt;");
     format!(
         "<!doctype html><html data-theme=\"{theme}\" data-quote=\"{fold}\"><head><meta charset=\"utf-8\">\
          <meta http-equiv=\"Content-Security-Policy\" content=\"{CSP}\">\
-         <style>{CSS}{QUOTE_CSS}</style></head><body><div id=\"{ROOT_ID}\" data-placeholder=\"{hint}\">{body}</div></body></html>"
+         <style>{css}{QUOTE_CSS}</style></head><body><div id=\"{ROOT_ID}\" data-placeholder=\"{hint}\">{body}</div></body></html>"
     )
 }
 

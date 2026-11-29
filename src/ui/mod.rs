@@ -1,6 +1,7 @@
 // DUMMY
 //! Root component: owns the sign-in phase and the account list.
 
+pub mod appearance;
 mod components;
 mod compose;
 mod dialogs;

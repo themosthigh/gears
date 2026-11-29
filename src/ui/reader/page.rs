@@ -3,7 +3,12 @@
 //! strings, so it is tested without a display.
 
 use super::sanitize::CSP;
-use super::palette::web::{self as web_palette, QUOTE_BORDER};
+use super::palette::{self, web::{self as web_palette, QUOTE_BORDER}};
+
+#[path = "dark/mod.rs"]
+pub mod dark;
+
+pub use dark::Look;
 
 /// Name of the script message handler the height reports arrive on.
 pub const HEIGHT_HANDLER: &str = "gearsHeight";
@@ -39,24 +44,29 @@ const FIT_CSS: &str = "html,body{max-width:100%;overflow-x:hidden}\
     table{max-width:100%;table-layout:auto}\
     pre,code{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}";
 
-/// Messages without any author colours or layout tables look right in the
-/// theme's own colours; everything else was designed for white paper.
-pub fn follows_theme(html: &str) -> bool {
-    let lower = html.to_ascii_lowercase();
-    !["color", "background", "<table", "<font"].iter().any(|k| lower.contains(k))
-}
+/// The framed white card designed mail sits on in dark mode: it reads as a
+/// deliberate sheet of paper, not as a hole in the dark page.
+// NOTE: the frame lives on the root element, so the measuring script counts it in the height.
+const PAPER_CSS: &str = "#gears-root{background:#fff;color:#1f1f1f;border:1px solid rgba(0,0,0,.16);\
+    border-radius:8px;padding:10px 12px;box-sizing:border-box}";
 
-/// Light text on dark only when the app is dark and the message has no
-/// colours of its own (see [`follows_theme`]); otherwise a white canvas, so
-/// author-coloured text stays readable.
-pub fn document(body: &str, dark: bool) -> String {
-    let (scheme, canvas) = match (dark, follows_theme(body)) {
-        (true, true) => ("dark", "background:transparent;color:CanvasText"),
-        (true, false) => ("light", "background:#fff;color:#1f1f1f"),
-        (false, _) => ("light", "background:transparent;color:#1f1f1f"),
+/// The page for `body` painted as `look` (see `dark::choose`).
+pub fn document(body: &str, look: Look) -> String {
+    let dark = matches!(look, Look::Theme { dark: true } | Look::Adapted);
+    let scheme = if dark { "dark" } else { "light" };
+    // NOTE: the page paints the reader's one shared surface (see `palette::SURFACE_DARK`), also around
+    // paper cards, which only exist in the dark app. It matches what the pane behind it shows.
+    let surface = palette::surface(look != Look::Theme { dark: false });
+    let (text, extra) = match look {
+        Look::Theme { dark: true } => ("CanvasText".to_string(), String::new()),
+        Look::Theme { dark: false } => ("#1f1f1f".to_string(), String::new()),
+        Look::Paper => ("#1f1f1f".to_string(), PAPER_CSS.to_string()),
+        // NOTE: the colours here are the ones the adaptation measured its contrast against.
+        Look::Adapted => (web_palette::DARK.text.to_string(), format!("a:link,a:visited{{color:{}}}", web_palette::DARK.focus)),
     };
+    let canvas = format!("background:{surface};color:{text}");
 
-    let fold = web_palette::fold_css(scheme == "dark");
+    let fold = web_palette::fold_css(dark);
 
     format!(
         "<!doctype html><html><head><meta charset=\"utf-8\">\
@@ -64,7 +74,7 @@ pub fn document(body: &str, dark: bool) -> String {
          <style>:root{{color-scheme:{scheme}}}\
          html,body{{margin:0;padding:0;{canvas}}}\
          body{{font:14px/1.5 system-ui,sans-serif}}\
-         #{ROOT_ID}{{display:flow-root;padding:0 0 4px 0}}{FIT_CSS}{fold}\
+         #{ROOT_ID}{{display:flow-root;padding:0 0 4px 0}}{FIT_CSS}{fold}{extra}\
          blockquote{{margin-left:0;padding-left:12px;border-left:3px solid {QUOTE_BORDER}}}\
          </style></head><body><div id=\"{ROOT_ID}\">{body}</div></body></html>"
     )
@@ -84,7 +94,7 @@ mod tests {
     #[test]
     fn every_page_carries_the_policy_before_the_content() {
         let text = generate_sample_text();
-        let doc = document(&format!("<p>{text}</p>"), false);
+        let doc = document(&format!("<p>{text}</p>"), Look::Theme { dark: false });
 
         let (policy, content) = (doc.find("Content-Security-Policy").unwrap(), doc.find(&text).unwrap());
         assert!(policy < content);
@@ -93,25 +103,35 @@ mod tests {
     }
 
     #[test]
-    fn plain_markup_follows_the_dark_theme() {
-        let doc = document(&format!("<p>{}</p>", generate_sample_text()), true);
-        assert!(doc.contains("color-scheme:dark"));
+    fn themed_markup_follows_the_dark_theme() {
+        let doc = document(&format!("<p>{}</p>", generate_sample_text()), Look::Theme { dark: true });
+        assert!(doc.contains("color-scheme:dark") && doc.contains("CanvasText") && !doc.contains("#fff"));
     }
 
     #[test]
-    fn designed_mail_gets_a_white_canvas_in_dark_mode() {
-        let doc = document("<table><tr><td style=\"color:#000\">x</td></tr></table>", true);
+    fn paper_is_a_framed_white_card_on_the_dark_page() {
+        let doc = document("<table><tr><td style=\"color:#000\">x</td></tr></table>", Look::Paper);
         assert!(doc.contains("color-scheme:light") && doc.contains("background:#fff"));
+        assert!(doc.contains("border-radius:8px") && doc.contains("box-sizing:border-box"));
+    }
+
+    #[test]
+    fn adapted_mail_is_dark_with_the_measured_colours() {
+        let doc = document("<p>x</p>", Look::Adapted);
+        assert!(doc.contains("color-scheme:dark") && !doc.contains("background:#fff"));
+        assert!(doc.contains(&format!("color:{}", web_palette::DARK.text)));
+        assert!(doc.contains(&format!("a:link,a:visited{{color:{}}}", web_palette::DARK.focus)));
     }
 
     #[test]
     fn light_mode_never_goes_dark() {
-        assert!(document("<p>x</p>", false).contains("color-scheme:light"));
+        let doc = document("<p>x</p>", Look::Theme { dark: false });
+        assert!(doc.contains("color-scheme:light") && !doc.contains("border-radius:8px"));
     }
 
     #[test]
     fn long_unbreakable_content_cannot_widen_the_page() {
-        let doc = document("<p>x</p>", false);
+        let doc = document("<p>x</p>", Look::Theme { dark: false });
         for rule in ["overflow-wrap:anywhere", "overflow-x:hidden", "max-width:100%", "pre-wrap"] {
             assert!(doc.contains(rule), "missing {rule}");
         }
@@ -121,14 +141,14 @@ mod tests {
 
     #[test]
     fn the_page_styles_the_fold_chip_and_adds_no_script() {
-        let doc = document("<p>x</p>", false);
+        let doc = document("<p>x</p>", Look::Theme { dark: false });
         assert!(doc.contains("details.gears-fold>summary") && doc.contains("script-src 'none'"));
         assert!(!doc.contains("<script"));
     }
 
     #[test]
     fn the_page_does_not_pad_the_right_edge() {
-        assert!(document("<p>x</p>", false).contains("padding:0 0 4px 0"));
+        assert!(document("<p>x</p>", Look::Theme { dark: false }).contains("padding:0 0 4px 0"));
     }
 
     #[test]

@@ -15,8 +15,30 @@ pub const CHIP_HOVER_ALPHA: f64 = 0.18;
 /// Hairline between messages. Decorative, so it is exempt from the contrast floor.
 pub const DIVIDER_ALPHA: f64 = 0.10;
 
-/// What libadwaita 1.x resolves `@view_bg_color`, `@view_fg_color` and
-/// `@accent_color` to. WARN: read with `gui_probe_theme_colours`; recheck on a libadwaita update.
+/// THE surface of the reader pane: the one grey (white in the light theme)
+/// behind the header, the thread, its cards, the web page, the area around
+/// paper cards, the reply box and its editor. Every layer reads this token
+/// (as `@gears_surface` in GTK CSS, or by value in the web pages), and hover,
+/// pressed and borders are alphas of the foreground over it. Do not write a
+/// second grey anywhere in the reader; `palette_tests` fails if one appears.
+pub const SURFACE_LIGHT: &str = "#ffffff";
+/// The grey the adapted message bodies land on (white mapped through OKLCH).
+pub const SURFACE_DARK: &str = "#1b1b1b";
+/// Name of the GTK colour that carries the token.
+pub const SURFACE_NAME: &str = "gears_surface";
+
+pub fn surface(dark: bool) -> &'static str {
+    if dark { SURFACE_DARK } else { SURFACE_LIGHT }
+}
+
+/// The GTK stylesheet that defines the token for the current theme; reloaded
+/// when the theme flips (see `style::install`).
+pub fn define_surface(dark: bool) -> String {
+    format!("@define-color {SURFACE_NAME} {};", surface(dark))
+}
+
+/// The reader's own surface and what libadwaita resolves `@view_fg_color` and
+/// `@accent_color` to. WARN: read the latter with `gui_probe_theme_colours`; recheck on a libadwaita update.
 pub struct Theme {
     pub name: &'static str,
     pub bg: Rgba,
@@ -25,7 +47,7 @@ pub struct Theme {
 }
 
 pub const LIGHT: Theme = Theme { name: "light", bg: (255.0, 255.0, 255.0, 1.0), fg: (0.0, 0.0, 6.0, 0.8), accent: (4.0, 97.0, 190.0, 1.0) };
-pub const DARK: Theme = Theme { name: "dark", bg: (29.0, 29.0, 32.0, 1.0), fg: (255.0, 255.0, 255.0, 1.0), accent: (129.0, 208.0, 255.0, 1.0) };
+pub const DARK: Theme = Theme { name: "dark", bg: (27.0, 27.0, 27.0, 1.0), fg: (255.0, 255.0, 255.0, 1.0), accent: (129.0, 208.0, 255.0, 1.0) };
 
 /// `top` painted over `bottom` (alpha compositing).
 pub fn over(top: Rgba, bottom: Rgba) -> Rgba {

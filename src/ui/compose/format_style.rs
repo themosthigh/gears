@@ -5,6 +5,8 @@
 
 use std::sync::Once;
 
+use crate::ui::reader::palette::SURFACE_NAME;
+
 /// Background of the format strip, as alpha of the foreground. Icons on it
 /// must keep 3:1 and the drop-down text 4.5:1.
 pub const STRIP_ALPHA: f64 = 0.07;
@@ -17,7 +19,7 @@ pub fn css() -> String {
     format!(
         "
 .reply-card {{
-    background: @view_bg_color;
+    background: @{SURFACE_NAME};
     color: @view_fg_color;
     border: 1px solid alpha(@view_fg_color, {CARD_BORDER_ALPHA});
     border-radius: 14px;
