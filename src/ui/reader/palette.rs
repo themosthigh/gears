@@ -4,7 +4,7 @@
 
 pub type Rgba = (f64, f64, f64, f64);
 
-/// Foreground alpha of secondary text (snippet, date, "to me", chevron).
+/// Foreground alpha of secondary text (the email under the name, date, chevron).
 /// NOTE: not `.dim-label`, whose 0.55 opacity is about 3.3:1 on white.
 pub const META_ALPHA: f64 = 0.80;
 /// Header hover, pressed and the native "•••" chip, as alpha of the foreground.

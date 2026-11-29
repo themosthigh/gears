@@ -20,6 +20,8 @@ pub fn text_label(text: &str) -> gtk::Label {
 }
 
 /// One-line preview of a body: the author's first words, quotes skipped.
+// NOTE: no longer shown in the header (folded and open rows are the same); kept for a future preview.
+#[allow(dead_code)]
 pub fn snippet(body: &str) -> String {
     quote::segments(body)
         .into_iter()

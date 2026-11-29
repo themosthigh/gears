@@ -1,6 +1,13 @@
-//! The header row of a message: avatar, sender, a one-line snippet while
-//! folded, a small date and a chevron. Open, it shows "to me" with a
-//! disclosure for the full details, laid out like Gmail's.
+//! The header row of a message, the same open or folded:
+//!
+//! ```text
+//! | avatar | Name               | date  | v |
+//! |        | email, dimmed      |       |   |
+//! ```
+//!
+//! Only the chevron and the accessible state change, so the row never changes
+//! height when the message opens. There is no snippet: the folded row is the
+//! open one, and a third line would make long threads tall.
 
 use chrono::NaiveDateTime;
 use relm4::gtk;
@@ -11,23 +18,10 @@ use crate::mail::ThreadMessage;
 use crate::ui::components::avatar;
 use crate::ui::icons;
 
-/// Left edge of the details text: header inset (2 + 6, see style) + avatar (32) + gap (10),
-/// so it lines up under the sender's name. The body itself uses the full width.
-const DETAILS_INDENT: i32 = 50;
-
 pub struct Header {
     /// Click and keyboard target that folds and unfolds the message.
     pub row: gtk::Box,
-    /// Full from / to / date block, hidden until the arrow is pressed.
-    pub details: gtk::Revealer,
-    addr: gtk::Label,
-    snippet: gtk::Label,
-    sub_line: gtk::Box,
-    date: gtk::Label,
     chevron: gtk::Image,
-    has_addr: bool,
-    /// The date as shown folded and as shown open (with the relative hint).
-    dates: (String, String),
 }
 
 /// A small, dimmed line of metadata.
@@ -51,46 +45,36 @@ pub fn sender_line(m: &ThreadMessage) -> String {
 }
 
 impl Header {
-    /// `snippet` is the one-line preview shown while folded; `now` dates the "ago" hint.
-    pub fn build(m: &ThreadMessage, snippet: &str, now: NaiveDateTime) -> Self {
+    /// `now` dates the "ago" hint in the date's tooltip.
+    pub fn build(m: &ThreadMessage, now: NaiveDateTime) -> Self {
         let name = gtk::Label::new(Some(&m.from));
         name.add_css_class("thread-name");
         name.set_xalign(0.0);
         name.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        name.set_max_width_chars(28);
 
-        let addr = meta(&format!("<{}>", m.from_addr));
-        let snip = meta(snippet);
-        snip.set_hexpand(true);
-        let title = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        title.append(&name);
-        title.append(&addr);
-        title.append(&snip);
-
-        let to = meta(&recipient_line(m));
-        let arrow = gtk::ToggleButton::new();
-        arrow.set_icon_name(icons::chrome::CHEVRON_OPEN);
-        arrow.add_css_class("flat");
-        arrow.add_css_class("circular");
-        arrow.add_css_class("thread-details-toggle");
-        arrow.set_valign(gtk::Align::Center);
-        arrow.set_tooltip_text(Some("Show details"));
-        let sub_line = gtk::Box::new(gtk::Orientation::Horizontal, 2);
-        sub_line.append(&to);
-        sub_line.append(&arrow);
-
+        // NOTE: both lines ellipsise and ask for no width, so a long name or address
+        // shrinks to fit the pane instead of widening it.
         let who = gtk::Box::new(gtk::Orientation::Vertical, 0);
         who.set_hexpand(true);
-        who.append(&title);
-        who.append(&sub_line);
+        who.set_valign(gtk::Align::Center);
+        who.set_tooltip_text(Some(&format!("{}\n{}", sender_line(m), recipient_line(m))));
+        who.append(&name);
+        if !m.from_addr.is_empty() && m.from_addr != m.from {
+            who.append(&meta(&m.from_addr));
+        }
 
-        let dates = (when::label(&m.date, now, false), when::label(&m.date, now, true));
-        let date = meta(&dates.0);
-        // NOTE: the date yields to the sender when the pane is narrow.
-        date.set_valign(gtk::Align::Start);
+        // The date keeps its full width; it is short, and the sender yields to it.
+        let date = meta(&when::label(&m.date, now, false));
+        date.set_ellipsize(gtk::pango::EllipsizeMode::None);
+        date.set_valign(gtk::Align::Center);
+        date.set_tooltip_text(Some(&when::label(&m.date, now, true)));
+
         let chevron = gtk::Image::from_icon_name(icons::chrome::CHEVRON_CLOSED);
         chevron.add_css_class("thread-meta");
-        chevron.set_valign(gtk::Align::Start);
+        chevron.set_valign(gtk::Align::Center);
+
+        let face = avatar::build(&avatar::compose(&m.from, &m.from_addr), avatar::Size::Card);
+        face.set_valign(gtk::Align::Center);
 
         let row = gtk::Box::builder()
             .orientation(gtk::Orientation::Horizontal)
@@ -99,38 +83,19 @@ impl Header {
             .accessible_role(gtk::AccessibleRole::Button)
             .build();
         row.add_css_class("thread-head");
-        row.append(&avatar::build(&avatar::compose(&m.from, &m.from_addr), avatar::Size::Card));
+        row.update_property(&[gtk::accessible::Property::Label(&format!("{}, {}", sender_line(m), m.date))]);
+        row.append(&face);
         row.append(&who);
         row.append(&date);
         row.append(&chevron);
 
-        let text = gtk::Label::new(Some(&format!("from: {}\nto: {}\ndate: {}", sender_line(m), m.to, m.date)));
-        text.set_xalign(0.0);
-        // NOTE: long recipient lists and addresses must wrap, not widen the pane.
-        text.set_hexpand(true);
-        text.set_wrap(true);
-        text.set_wrap_mode(gtk::pango::WrapMode::WordChar);
-        text.set_selectable(true);
-        text.add_css_class("caption");
-        text.add_css_class("thread-meta");
-        text.set_margin_start(DETAILS_INDENT);
-        text.set_margin_bottom(6);
-        let details = gtk::Revealer::new();
-        details.set_child(Some(&text));
-        arrow.bind_property("active", &details, "reveal-child").sync_create().build();
-
-        let header = Self { row, details, addr, snippet: snip, sub_line, date, chevron, has_addr: !m.from_addr.is_empty(), dates };
+        let header = Self { row, chevron };
         header.set_open(false);
         header
     }
 
-    /// Switches between the one-line look and the open one.
+    /// Switches the chevron, tooltip and accessible state; the layout stays.
     pub fn set_open(&self, open: bool) {
-        self.snippet.set_visible(!open);
-        self.addr.set_visible(open && self.has_addr);
-        self.sub_line.set_visible(open);
-        self.details.set_visible(open);
-        self.date.set_label(if open { &self.dates.1 } else { &self.dates.0 });
         self.chevron.set_icon_name(Some(if open { icons::chrome::CHEVRON_OPEN } else { icons::chrome::CHEVRON_CLOSED }));
         self.row.update_state(&[gtk::accessible::State::Expanded(Some(open))]);
         self.row.set_tooltip_text(Some(if open { "Collapse message" } else { "Expand message" }));

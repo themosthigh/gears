@@ -54,7 +54,7 @@ fn min_width_of(m: &ThreadMessage) -> i32 {
     let ctx = Rc::new(Ctx::new(Arc::new(SampleSource), Account { email: "me@x.io".into(), name: None }));
 
     let cards = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    cards.append(&card::build(m, Vis::Expanded, &ctx));
+    cards.append(&card::build(m, Vis::Expanded, &ctx).0);
     let content = gtk::Box::new(gtk::Orientation::Vertical, 8);
     content.set_margin_start(4);
     content.set_margin_end(4);

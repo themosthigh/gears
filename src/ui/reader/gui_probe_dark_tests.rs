@@ -179,7 +179,8 @@ fn gui_probe_dark_every_gtk_layer_of_the_reader_is_the_surface() {
         // Plain areas of each layer: empty header middle, thread right edge, card margin, bottom bar edge, inside the reply card.
         let samples = [
             ("header bar", (w / 2, 20)),
-            ("scroller", (w - 12, (card.y() as i32) + 120)),
+            // NOTE: the strip beside the cards, not their inside: the latest card is open now and its page paints there.
+            ("scroller", ((card.x() + card.width()) as i32 + 2, (card.y() as i32) + 120)),
             ("card margin", ((card.x() + card.width()) as i32 - 3, (card.y() + card.height() / 2.0) as i32)),
             ("above the thread", (w / 2, (card.y() as i32) - 2)),
             ("bottom bar", (4, h - 3)),

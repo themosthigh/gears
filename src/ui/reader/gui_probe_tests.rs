@@ -167,17 +167,17 @@ fn gui_probe_flat_cards_parse_and_toggle() {
         .collect();
 
     let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    let plan = super::thread::plan(thread.len());
-    let cards: Vec<gtk::Box> = thread.iter().zip(&plan).map(|(m, v)| super::card::build(m, *v, &ctx)).collect();
+    let plan = super::thread::plan(&vec![None; thread.len()]);
+    let cards: Vec<gtk::Box> = thread.iter().zip(&plan).map(|(m, v)| super::card::build(m, *v, &ctx).0).collect();
     cards.iter().for_each(|c| col.append(c));
     let win = gtk::Window::new();
     win.set_child(Some(&col));
     win.present();
     pump(Duration::from_secs(2));
 
-    // Nothing opens by itself: no web view anywhere.
+    // Only the latest opens by itself: one web view, in the last card.
     let views = |c: &gtk::Box| find_view(c.upcast_ref()).is_some();
-    assert_eq!(cards.iter().map(views).collect::<Vec<_>>(), [false, false, false]);
+    assert_eq!(cards.iter().map(views).collect::<Vec<_>>(), [false, false, true]);
 
     // The head row is the click target; opening builds the web view, folding drops it.
     let toggle = |c: &gtk::Box| {
@@ -188,7 +188,7 @@ fn gui_probe_flat_cards_parse_and_toggle() {
         pump(Duration::from_millis(300));
     };
     toggle(&cards[2]);
-    assert!(views(&cards[2]), "opening the message did not build its web view");
-    toggle(&cards[2]);
     assert!(!views(&cards[2]), "the web view outlived its message being folded");
+    toggle(&cards[2]);
+    assert!(views(&cards[2]), "opening the message did not build its web view");
 }

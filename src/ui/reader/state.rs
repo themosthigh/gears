@@ -34,6 +34,8 @@ pub struct MessageView {
     pub(super) pending_focus: bool,
     /// What the cards currently show; an identical answer does not redraw them.
     pub(super) shown: Option<Message>,
+    /// The sticky header's view of the cards.
+    pub(super) pins: super::thread::sticky::Pins,
 }
 
 /// Outline star when unstarred, filled when starred.

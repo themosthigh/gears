@@ -31,6 +31,10 @@ pub(super) fn css() -> String {
     outline: 2px solid @accent_color;
     outline-offset: -2px;
 }}
+/* The sticky copy of an open message's header, over the text scrolling under it. */
+.thread-pinned {{
+    border-bottom: 1px solid alpha(@view_fg_color, {DIVIDER_ALPHA});
+}}
 .thread-subject {{
     font-size: 1.25em;
     font-weight: 800;
@@ -41,11 +45,6 @@ pub(super) fn css() -> String {
 }}
 .thread-meta {{
     color: alpha(@view_fg_color, {META_ALPHA});
-}}
-.thread-details-toggle {{
-    min-width: 0;
-    min-height: 0;
-    padding: 0 4px;
 }}
 .fold-chip {{
     min-height: 0;
@@ -75,7 +74,7 @@ pub(super) fn css() -> String {
 
 /// Layers of the reader pane that are painted with the shared surface.
 /// NOTE: flat on purpose: no header shadow, no card fill, so the pane reads as one sheet.
-pub const LAYERS: [&str; 7] = [
+pub const LAYERS: [&str; 8] = [
     ".reader-pane",
     ".reader-pane headerbar",
     ".reader-pane .top-bar",
@@ -83,6 +82,7 @@ pub const LAYERS: [&str; 7] = [
     ".reader-pane .view",
     ".reader-pane statuspage",
     ".reader-pane .thread-message",
+    ".reader-pane .thread-pinned",
 ];
 
 /// One rule for every layer in [`LAYERS`], and the flat header and bars.
