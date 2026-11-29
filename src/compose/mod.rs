@@ -23,3 +23,8 @@ pub mod quote;
 pub mod recipients;
 pub mod retry;
 pub mod report;
+pub mod rich;
+pub mod rich_css;
+pub mod rich_html;
+pub mod rich_parse;
+pub mod rich_tokens;
