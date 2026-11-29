@@ -6,9 +6,23 @@
 // `mailto:` links will fill in later.
 pub(in crate::ui) mod chips;
 pub(in crate::ui) mod editor;
+// NOTE: Linux edits in a WebKitGTK view; other platforms (no WebKitGTK, it
+// crashes there) edit in a native `GtkTextView`. See `editor` for the seam.
+#[cfg(not(target_os = "linux"))]
+mod editor_native;
+#[cfg(not(target_os = "linux"))]
+mod editor_native_report;
+// NOTE: the page is only strings, so it also builds elsewhere for the palette's
+// contrast tests (`reader::palette_tests`), which check its colours.
+#[cfg(any(target_os = "linux", test))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub(in crate::ui) mod editor_page;
+#[cfg(target_os = "linux")]
 mod editor_report;
+#[cfg(target_os = "linux")]
 pub(in crate::ui) mod editor_web;
+#[cfg(target_os = "linux")]
+mod editor_webkit;
 pub(in crate::ui) mod format_bar;
 pub(in crate::ui) mod format_menus;
 pub(in crate::ui) mod format_parts;
@@ -28,5 +42,5 @@ pub use window::{Ctx, Prefill, open_with};
 mod gui_probe_dialog_helpers;
 #[cfg(test)]
 mod gui_probe_dialog_tests;
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 mod gui_probe_tests;

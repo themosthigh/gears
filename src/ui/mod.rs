@@ -12,6 +12,9 @@ mod message_list;
 mod pages;
 mod phase;
 mod reader;
+// NOTE: the text view's rich text, for platforms without WebKitGTK.
+#[cfg(not(target_os = "linux"))]
+mod richtext;
 mod sidebar;
 
 use std::sync::Arc;

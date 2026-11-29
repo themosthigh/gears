@@ -3,7 +3,8 @@
 
 use relm4::prelude::*;
 
-use super::editor::{Editor, Out};
+use super::editor::Out;
+use super::editor_webkit::Editor;
 use crate::compose::html_out::sanitize_outgoing;
 use crate::compose::report::Report;
 
