@@ -2,6 +2,7 @@
 //! Modal dialogs. Each is a plain function; the caller owns the outcome.
 
 pub mod about;
+mod appearance_settings;
 mod avatar_settings;
 mod reading_settings;
 pub mod clear_cache;

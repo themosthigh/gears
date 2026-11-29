@@ -22,5 +22,7 @@ fn main() {
 
     // Reverse-DNS application ID; also names the GSettings/desktop identity.
     let app = RelmApp::new("dev.themosthigh.gear");
+    // NOTE: before any window exists, so the saved scheme is in force on the first frame.
+    ui::appearance::apply_saved();
     app.run::<ui::App>(());
 }
