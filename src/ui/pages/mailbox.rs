@@ -13,23 +13,12 @@ use relm4::prelude::*;
 use crate::auth::Account;
 use crate::mail::MailSource;
 use crate::ui::components::toast;
-use super::{breakpoints, cache_notice};
+use super::pane_widths::{LIST_MAX, LIST_MIN, SIDEBAR_WIDTH};
+use super::{breakpoints, cache_notice, pane_fit, pane_widths};
 use crate::ui::dialogs::remove_account;
 use crate::ui::message_list::{self, MessageList};
 use crate::ui::reader::{self, MessageView};
 use crate::ui::sidebar::{self, Sidebar};
-
-/// Pane widths in sp (not px: libadwaita scales sp with the text-scaling
-/// factor). The thread list is the largest pane and never narrower than
-/// `LIST_MIN` (about the width of most phones), but never wider than the reader.
-const SIDEBAR_WIDTH: f64 = 260.0;
-const SIDEBAR_FRACTION: f64 = 0.22;
-const LIST_MIN: f64 = 400.0;
-const LIST_MAX: f64 = 560.0;
-// NOTE: at most half of the inner view, so the list is never larger than the
-// reader. With LIST_MIN that holds from 2 * LIST_MIN up, hence the inner
-// collapse below 800sp.
-const LIST_FRACTION: f64 = 0.5;
 
 pub struct Mailbox {
     pub(super) active: Option<Account>,
@@ -78,7 +67,6 @@ impl Component for Mailbox {
               set_child = &adw::OverlaySplitView {
                 set_min_sidebar_width: SIDEBAR_WIDTH,
                 set_max_sidebar_width: SIDEBAR_WIDTH,
-                set_sidebar_width_fraction: SIDEBAR_FRACTION,
                 set_sidebar: Some(model.sidebar.widget()),
 
                 #[wrap(Some)]
@@ -86,7 +74,8 @@ impl Component for Mailbox {
                 set_content = &adw::NavigationSplitView {
                     set_min_sidebar_width: LIST_MIN,
                     set_max_sidebar_width: LIST_MAX,
-                    set_sidebar_width_fraction: LIST_FRACTION,
+                    // NOTE: the fraction is driven by `pane_fit` from the window width.
+                    set_sidebar_width_fraction: 0.5,
                     #[wrap(Some)]
                     set_sidebar = &adw::NavigationPage {
                         set_title: "Messages",
@@ -113,8 +102,12 @@ impl Component for Mailbox {
 
         // Narrow windows: the sidebar becomes an overlay, then the list and
         // reader collapse into a stack with a back button.
-        breakpoints::add_collapse_breakpoint(&root, "1280sp", &widgets.outer, None);
-        breakpoints::add_collapse_breakpoint(&root, "800sp", &widgets.outer, Some(&widgets.inner));
+        // Widths are `max-width`, inclusive: one sp less than the first wide width.
+        let overlay = format!("{}sp", pane_widths::overlay_below() - 1.0);
+        let stack = format!("{}sp", pane_widths::stack_below() - 1.0);
+        breakpoints::add_collapse_breakpoint(&root, &overlay, &widgets.outer, None);
+        breakpoints::add_collapse_breakpoint(&root, &stack, &widgets.outer, Some(&widgets.inner));
+        pane_fit::track(&root, &widgets.inner);
 
         ComponentParts { model, widgets }
     }
