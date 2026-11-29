@@ -5,17 +5,23 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use relm4::adw;
 use relm4::gtk;
 use relm4::gtk::prelude::*;
-use webkit6::prelude::*;
 use webkit6::{UserContentInjectedFrames, UserContentManager, UserScript, UserScriptInjectionTime, WebView};
 
 use super::ctx::Ctx;
 use super::page::{self, HEIGHT_HANDLER, WORLD};
 use super::web_env::{self, MsgState};
+
 use super::{body, images_banner, quote, sanitize, web_setup};
 use crate::mail::ThreadMessage;
+
+// NOTE: declared here, not in `reader/mod.rs` (already over its size budget).
+#[path = "dark_ui.rs"]
+mod dark_ui;
+#[cfg(test)]
+#[path = "gui_probe_dark_tests.rs"]
+mod gui_probe_dark;
 
 /// Tallest the view grows. Past this the page scrolls inside the view,
 /// because very tall web views fail to draw.
@@ -41,33 +47,29 @@ pub fn build(m: &ThreadMessage, ctx: &Rc<Ctx>) -> gtk::Box {
     });
 
     let view = new_view(state.clone(), &out);
-    // NOTE: the theme is read once per open; switching it applies to messages opened afterwards.
-    let dark = adw::StyleManager::default().is_dark();
-    let shown = if allowed { clean.html.clone() } else { sanitize::blank_remote(&clean.html) };
-    view.load_html(&page::document(&shown, dark), None);
+    // NOTE: classification and adaptation run on the sanitised markup only, once per message;
+    // the theme is read on every paint, so switching it restyles this body live.
+    let body = Rc::new(page::dark::Body::new(clean.html));
+    let paint = dark_ui::attach(&view, body, state.clone());
 
     if clean.remote_images > 0 && !allowed {
-        let (once, forever) = (view.downgrade(), view.downgrade());
-        let (state_once, state_forever) = (state.clone(), state);
-        let (html_once, html_forever) = (clean.html.clone(), clean.html);
+        let (once, forever) = (state.clone(), state);
+        let (paint_once, paint_forever) = (paint.clone(), paint);
         let addr = m.from_addr.clone();
         let ctx = ctx.clone();
 
-        // Allowing images swaps in the page that points at the real addresses.
-        let reveal = move |w: &gtk::glib::WeakRef<WebView>, s: &MsgState, html: &str| {
-            s.images_allowed.set(true);
-            if let Some(v) = w.upgrade() {
-                v.load_html(&page::document(html, dark), None);
-            }
-        };
         let banner = images_banner::build(
             &m.from,
-            { let reveal = reveal.clone(); move || reveal(&once, &state_once, &html_once) },
+            move || {
+                once.images_allowed.set(true);
+                paint_once();
+            },
             move || {
                 if let Err(e) = ctx.trusted.borrow_mut().add(&addr) {
                     tracing::warn!(error = %e, "could not save the trusted sender");
                 }
-                reveal(&forever, &state_forever, &html_forever);
+                forever.images_allowed.set(true);
+                paint_forever();
             },
         );
         out.prepend(&banner);

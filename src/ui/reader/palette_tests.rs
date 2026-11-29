@@ -46,8 +46,8 @@ fn pairs(t: &Theme) -> Vec<(String, f64, f64)> {
 fn web_pairs() -> Vec<(String, f64, f64)> {
     let mut out = vec![];
     let cases = [
-        ("light", web::LIGHT, hex("#ffffff")),
-        ("dark", web::DARK, DARK.bg),
+        ("light", web::LIGHT, hex(SURFACE_LIGHT)),
+        ("dark", web::DARK, hex(SURFACE_DARK)),
         // Designed mail in dark mode is shown on white paper with the light colours.
         ("dark, designed mail", web::LIGHT, hex("#ffffff")),
     ];
@@ -66,6 +66,7 @@ fn web_pairs() -> Vec<(String, f64, f64)> {
         add("chip text", s.text, hex(s.chip), TEXT);
         add("chip text, hover/open", s.text, hex(s.chip_hover), TEXT);
         add("focus ring", s.focus, canvas, UI);
+        add("link (as text)", s.focus, canvas, TEXT);
         add("quote left border", QUOTE_BORDER, canvas, UI);
     }
     out
@@ -108,7 +109,70 @@ fn the_css_uses_the_tokens_and_no_hardcoded_colours() {
 
 #[test]
 fn the_page_carries_the_palette() {
-    let doc = super::super::page::document("<p>x</p>", false);
+    use super::super::page::{Look, document};
+    let doc = document("<p>x</p>", Look::Theme { dark: false });
     assert!(doc.contains(web::LIGHT.chip) && doc.contains(QUOTE_BORDER));
-    assert!(super::super::page::document("<p>x</p>", true).contains(web::DARK.chip));
+    assert!(document("<p>x</p>", Look::Theme { dark: true }).contains(web::DARK.chip));
+    assert!(document("<p>x</p>", Look::Adapted).contains(web::DARK.chip));
+    assert!(document("<p>x</p>", Look::Paper).contains(web::LIGHT.chip));
+}
+
+#[test]
+fn the_surface_token_is_the_theme_background_in_both_themes() {
+    for (t, token) in [(&LIGHT, SURFACE_LIGHT), (&DARK, SURFACE_DARK)] {
+        let c = hex(token);
+        assert_eq!((t.bg.0, t.bg.1, t.bg.2), (c.0, c.1, c.2), "{}", t.name);
+    }
+    assert_eq!(define_surface(true), "@define-color gears_surface #1b1b1b;");
+    assert_eq!(define_surface(false), "@define-color gears_surface #ffffff;");
+}
+
+#[test]
+fn every_reader_layer_is_painted_with_the_shared_surface() {
+    use super::super::style::{LAYERS, rules};
+    let css = rules();
+
+    // One rule paints every layer; each is listed in it.
+    let rule = css.split("}").find(|r| r.contains(LAYERS[0]) && r.contains("background-color")).expect("the surface rule");
+    for layer in LAYERS {
+        assert!(rule.contains(layer), "{layer} is not in the surface rule");
+    }
+    assert!(rule.contains(&format!("background-color: @{SURFACE_NAME}")));
+    for layer in [".reader-pane", ".reader-pane headerbar", ".reader-pane .bottom-bar", ".reader-pane .view", ".reader-pane .thread-message"] {
+        assert!(LAYERS.contains(&layer), "{layer} must stay a layer");
+    }
+
+    // No other fill in the reader's CSS: hover, pressed and chips are alphas of the foreground.
+    assert!(!css.contains("@view_bg_color") && !css.contains("@window_bg_color") && !css.contains("@card_bg_color"));
+    let fills: Vec<&str> = css.lines().filter(|l| l.trim_start().starts_with("background")).collect();
+    assert!(fills.iter().all(|l| l.contains("@gears_surface") || l.contains("alpha(") || l.contains("none")), "{fills:?}");
+
+    // The composer's card is the same surface.
+    let card = crate::ui::compose::format_style::css();
+    assert!(card.contains("background: @gears_surface") && !card.contains("@view_bg_color"));
+}
+
+#[test]
+fn every_web_page_in_the_pane_paints_the_shared_surface() {
+    use super::super::page::{Look, document};
+    for (look, dark) in [(Look::Theme { dark: true }, true), (Look::Adapted, true), (Look::Paper, true), (Look::Theme { dark: false }, false)] {
+        let doc = document("<p>x</p>", look);
+        assert!(doc.contains(&format!("background:{};", surface(dark))), "{look:?}");
+    }
+
+    for dark in [false, true] {
+        let doc = editor_page::document("", dark, "", false);
+        assert!(doc.contains(&format!("--bg:{}", surface(false))) && doc.contains(&format!("--bg:{}", surface(true))));
+        assert!(!doc.contains("#242424"));
+    }
+    // The paper card's rim is an alpha of black, not another grey.
+    let paper = document("", Look::Paper);
+    assert!(paper.contains("border:1px solid rgba(0,0,0,"));
+}
+
+#[test]
+fn the_adapted_canvas_equals_the_surface() {
+    let c = hex(SURFACE_DARK);
+    assert_eq!(super::super::page::dark::adapt_html("<p style=\"background:#fff;color:#000\">x</p>").unwrap().contains("background:#1b1b1b"), true);
+    assert_eq!((c.0, c.1, c.2), (27.0, 27.0, 27.0));
 }

@@ -2,7 +2,9 @@
 //! libadwaita named colours so light, dark and high contrast all follow; the
 //! alphas are the tokens of `palette`, whose tests keep them readable.
 
-use std::sync::Once;
+use relm4::adw;
+use relm4::gtk;
+use relm4::gtk::prelude::*;
 
 use super::palette::*;
 
@@ -71,8 +73,55 @@ pub(super) fn css() -> String {
     )
 }
 
-/// Installs the reader rules once; later calls do nothing.
-pub fn install() {
-    static ONCE: Once = Once::new();
-    ONCE.call_once(|| relm4::set_global_css(&css()));
+/// Layers of the reader pane that are painted with the shared surface.
+/// NOTE: flat on purpose: no header shadow, no card fill, so the pane reads as one sheet.
+pub const LAYERS: [&str; 7] = [
+    ".reader-pane",
+    ".reader-pane headerbar",
+    ".reader-pane .top-bar",
+    ".reader-pane .bottom-bar",
+    ".reader-pane .view",
+    ".reader-pane statuspage",
+    ".reader-pane .thread-message",
+];
+
+/// One rule for every layer in [`LAYERS`].
+fn surface_rule() -> String {
+    format!(
+        "{} {{ background-color: @{SURFACE_NAME}; background-image: none; box-shadow: none; }}\n",
+        LAYERS.join(",\n")
+    )
+}
+
+/// Installs the reader rules once and keeps the surface colour in step with
+/// the theme (the system's or the Appearance setting). `root` is the reader's
+/// top widget, which scopes the rules to the pane.
+pub fn install(root: &impl IsA<gtk::Widget>) {
+    root.add_css_class("reader-pane");
+
+    thread_local! {
+        static DONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+    if DONE.replace(true) {
+        return;
+    }
+
+    relm4::set_global_css(&format!("{}{}", css(), surface_rule()));
+
+    let provider = gtk::CssProvider::new();
+    let apply = {
+        let provider = provider.clone();
+        move |m: &adw::StyleManager| provider.load_from_string(&define_surface(m.is_dark()))
+    };
+    let manager = adw::StyleManager::default();
+    apply(&manager);
+    manager.connect_dark_notify(apply);
+    if let Some(display) = gtk::gdk::Display::default() {
+        gtk::style_context_add_provider_for_display(&display, &provider, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+    }
+}
+
+#[cfg(test)]
+pub fn rules() -> String {
+    format!("{}{}", css(), surface_rule())
 }
