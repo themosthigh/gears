@@ -28,6 +28,8 @@ fn main() {
     // Reverse-DNS application ID; also names the GSettings/desktop identity.
     let app = RelmApp::new("dev.themosthigh.gear");
     // NOTE: before any window exists, so the saved scheme is in force on the first frame.
+    // NOTE: macOS needs Homebrew's icon directory added or icons render as "missing image".
+    ui::icons::register_search_path();
     ui::appearance::apply_saved();
     app.run::<ui::App>(());
 }

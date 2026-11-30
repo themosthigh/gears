@@ -10,6 +10,9 @@ fn data_dirs() -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = var.split(':').filter(|d| !d.is_empty()).map(PathBuf::from).collect();
     dirs.push("/usr/share".into());
     dirs.push("/usr/local/share".into());
+    // NOTE: Homebrew and MacPorts; absent from the default XDG_DATA_DIRS on macOS.
+    dirs.push("/opt/homebrew/share".into());
+    dirs.push("/opt/local/share".into());
     dirs
 }
 

@@ -9,8 +9,11 @@
 //! be referenced here and silently drew nothing. Do not reintroduce them
 //! without bundling the artwork.
 
+mod search_path;
 #[cfg(test)]
 mod tests;
+
+pub use search_path::register as register_search_path;
 
 /// Mail folders shown in the sidebar and stored in the local cache.
 pub mod folder {
