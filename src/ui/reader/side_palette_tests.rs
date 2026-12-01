@@ -96,8 +96,8 @@ fn rules_of(css: &str) -> Vec<(String, String)> {
 }
 
 #[test]
-fn header_bars_have_no_border_divider_or_shadow() {
-    for (name, css) in [("panes", css()), ("reader", crate::ui::reader::style::rules())] {
+fn reader_header_bars_have_no_border_divider_or_shadow() {
+    for (name, css) in [("reader", crate::ui::reader::style::rules())] {
         let mut seen = 0;
         for (sel, body) in rules_of(&css) {
             if !["headerbar", ".top-bar", ".bottom-bar", "searchbar"].iter().any(|b| sel.contains(b)) {

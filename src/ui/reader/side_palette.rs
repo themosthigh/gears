@@ -4,8 +4,9 @@
 //! window collapses or is resized, which made these panes change shade. They
 //! therefore use only the tokens below (`@gears_sidebar_bg`, ...), plain greys
 //! with alphas of their own foreground for hover, selection and pressed.
-//! Header bars carry no border, divider or shadow. `side_palette_tests` keeps text at WCAG AA and fails if theme
-//! colours creep back into the rules.
+//! Header bars and search bars keep libadwaita's default border and divider.
+//! `side_palette_tests` keeps text at WCAG AA and fails if theme colours creep
+//! back into the rules.
 
 use relm4::adw;
 use relm4::gtk;
@@ -76,11 +77,9 @@ fn pane_css((c, bg, fg): (&str, &str, &str)) -> String {
 {layers} {{
     background-color: @{bg};
     background-image: none;
-    box-shadow: none;
     color: @{fg};
 }}
-/* NOTE: bars are flat on purpose: no border, divider or shadow under any header. */
-.{c} headerbar, .{c} .top-bar, .{c} .bottom-bar, .{c} searchbar {{ border: none; box-shadow: none; }}
+/* NOTE: no `border` or `box-shadow` on the bars: libadwaita draws the divider under the header with them. */
 /* A header button never keeps a background; state shows as the icon only. */
 .{c} headerbar button:checked {{ background: none; box-shadow: none; }}
 .{c} .navigation-sidebar {{ background: transparent; }}
