@@ -4,3 +4,9 @@ tokens.json
 *.enc
 key.bin
 /.worktrees
+
+# Bundler pipeline: everything generated from the master artwork.
+/assets/generated/
+/dist/
+
+.DS_Store
