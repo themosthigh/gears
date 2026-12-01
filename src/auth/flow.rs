@@ -43,17 +43,29 @@ impl InstalledFlowDelegate for BrowserDelegate {
     }
 }
 
-/// Finds `credentials.json`: `$GEARS_CREDENTIALS`, then the config dir, then cwd.
-fn credentials_path() -> PathBuf {
+/// A `credentials.json` supplied at runtime, for development: `$GEARS_CREDENTIALS`,
+/// then the config dir, then cwd. `None` when none of them exists.
+fn override_path() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("GEARS_CREDENTIALS") {
-        return PathBuf::from(p);
+        return Some(PathBuf::from(p));
     }
 
     let in_config = dirs::config_dir().map(|d| d.join("gears").join("credentials.json"));
     match in_config {
-        Some(p) if p.exists() => p,
-        _ => PathBuf::from("credentials.json"),
+        Some(p) if p.exists() => Some(p),
+        _ => Some(PathBuf::from("credentials.json")).filter(|p| p.exists()),
     }
+}
+
+/// Runtime override first, then the copy embedded at build time (see `build.rs`).
+async fn load_secret() -> Result<ApplicationSecret, AuthError> {
+    if let Some(path) = override_path() {
+        return yup_oauth2::read_application_secret(&path)
+            .await
+            .map_err(|e| AuthError::Other(format!("cannot read {}: {e}", path.display())));
+    }
+
+    super::embedded::secret().ok_or_else(|| AuthError::Other("no OAuth credentials: build with credentials.json present".into()))
 }
 
 /// Builds an authenticator whose tokens go through the given storage.
@@ -62,10 +74,7 @@ pub async fn build(
     storage: SecureStorage,
     events: Option<UnboundedSender<AuthEvent>>,
 ) -> Result<DefaultAuthenticator, AuthError> {
-    let path = credentials_path();
-    let secret: ApplicationSecret = yup_oauth2::read_application_secret(&path)
-        .await
-        .map_err(|e| AuthError::Other(format!("cannot read {}: {e}", path.display())))?;
+    let secret = load_secret().await?;
 
     // NOTE: yup-oauth2 11 does not implement PKCE for the installed flow; the
     // client secret from a Desktop-type credential is not truly confidential.

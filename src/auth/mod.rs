@@ -6,6 +6,7 @@
 
 mod accounts;
 mod crypto;
+mod embedded;
 mod flow;
 mod photo;
 pub(crate) mod photo_cache;
